@@ -156,3 +156,5 @@ newsalon/
                 ├── ReportsPage.jsx    # Financial reports, commissions, CSV export
                 └── SettingsPage.jsx   # Salon rules, GSTIN, opening hours
 ```
+#   S a l o o n - 1  
+ 
