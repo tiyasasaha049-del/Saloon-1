@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Production build outputs
+dist/
+frontend/dist/
+
+# Python / Backend environments & cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Editor temporary files
+.DS_Store
+Thumbs.db
