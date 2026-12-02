@@ -5,10 +5,12 @@ import {
 } from 'lucide-react';
 import { useSalon } from '../../context/SalonContext';
 import { formatTime12Hour } from '../../services/schedulingEngine';
+import ViewModeToggle from '../../components/admin/ViewModeToggle';
 
 export default function AppointmentManagementPage() {
   const { staff, appointments, updateAppointmentStatus, cancelAppointment } = useSalon();
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [viewMode, setViewMode] = useState('list');
   const selectedMonth = selectedDate.slice(0, 7);
   const [calendarModalStaff, setCalendarModalStaff] = useState(null);
   const [detailsModalData, setDetailsModalData] = useState(null);
@@ -37,144 +39,235 @@ export default function AppointmentManagementPage() {
           Staff-Wise Appointment List
         </h1>
 
-        <div className="flex items-center space-x-2 bg-white px-3.5 py-2 rounded-2xl border border-sand-200 shadow-sm self-start sm:self-auto">
-          <Calendar className="w-4 h-4 text-gold-600 shrink-0" />
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value || new Date().toISOString().split('T')[0])}
-            className="text-xs font-bold bg-transparent text-charcoal-900 focus:outline-none"
-          />
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center space-x-2 bg-white px-3.5 py-2 rounded-2xl border border-sand-200 shadow-sm">
+            <Calendar className="w-4 h-4 text-gold-600 shrink-0" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value || new Date().toISOString().split('T')[0])}
+              className="text-xs font-bold bg-transparent text-charcoal-900 focus:outline-none"
+            />
+          </div>
+          <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
         </div>
       </div>
 
-      {/* Staff-Wise Summary List Table */}
-      <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs whitespace-nowrap">
-            <thead>
-              <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
-                <th className="py-3.5 px-5">Staff Stylist</th>
-                <th className="py-3.5 px-4">Phone Number</th>
-                <th className="py-3.5 px-4 text-center">Total Incomplete</th>
-                <th className="py-3.5 px-4 text-center">Total Due Booking</th>
-                <th className="py-3.5 px-4 text-center">Today Due Booking</th>
-                <th className="py-3.5 px-4 text-center">Today Done</th>
-                <th className="py-3.5 px-4 text-center">Total Cancel</th>
-                <th className="py-3.5 px-5 text-right">Calendar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand-100">
-              {activeStaff.map((member) => {
-                const staffMonthAll = appointments.filter(
-                  a => a.staffId === member.id && (a.date || '').startsWith(selectedMonth)
-                );
-                const staffMonthActive = staffMonthAll.filter(a => a.status !== 'cancelled');
-                const incompleteList = staffMonthActive.filter(a => a.status !== 'completed');
-                const dueBookingList = staffMonthActive.filter(
-                  a => a.paymentStatus === 'pending' || a.status !== 'completed'
-                );
-                const cancelList = staffMonthAll.filter(a => a.status === 'cancelled');
+      {/* Staff-Wise Summary List or Card View */}
+      {(() => {
+        const staffRows = activeStaff.map((member) => {
+          const staffMonthAll = appointments.filter(
+            a => a.staffId === member.id && (a.date || '').startsWith(selectedMonth)
+          );
+          const staffMonthActive = staffMonthAll.filter(a => a.status !== 'cancelled');
+          const incompleteList = staffMonthActive.filter(a => a.status !== 'completed');
+          const dueBookingList = staffMonthActive.filter(
+            a => a.paymentStatus === 'pending' || a.status !== 'completed'
+          );
+          const cancelList = staffMonthAll.filter(a => a.status === 'cancelled');
 
-                const staffDailyActive = appointments.filter(
-                  a => a.staffId === member.id && a.date === selectedDate && a.status !== 'cancelled'
-                );
-                const todayDueList = staffDailyActive.filter(a => a.status !== 'completed');
-                const todayDoneList = staffDailyActive.filter(a => a.status === 'completed');
+          const staffDailyActive = appointments.filter(
+            a => a.staffId === member.id && a.date === selectedDate && a.status !== 'cancelled'
+          );
+          const todayDueList = staffDailyActive.filter(a => a.status !== 'completed');
+          const todayDoneList = staffDailyActive.filter(a => a.status === 'completed');
 
-                return (
-                  <tr key={member.id} className="hover:bg-sand-50/70 transition">
-                    <td className="py-4 px-5">
-                      <div className="flex items-center space-x-3">
-                        <img
-                          src={member.avatar || member.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}
-                          alt={member.name}
-                          className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
-                        />
-                        <div>
-                          <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
-                          <span className="text-[10px] text-gold-600 font-medium">{member.role}</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-4 font-mono text-charcoal-700">
-                      <span className="inline-flex items-center space-x-1.5">
-                        <Phone className="w-3.5 h-3.5 text-charcoal-400 shrink-0" />
+          return { member, incompleteList, dueBookingList, todayDueList, todayDoneList, cancelList };
+        });
+
+        if (viewMode === 'card') {
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {staffRows.map(({ member, incompleteList, dueBookingList, todayDueList, todayDoneList, cancelList }) => (
+                <div key={member.id} className="bg-white rounded-3xl border border-sand-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4">
+                  <div className="flex items-center space-x-3">
+                    <img
+                      src={member.avatar || member.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}
+                      alt={member.name}
+                      className="w-12 h-12 rounded-2xl object-cover border border-gold-400 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <strong className="block text-base text-charcoal-900 font-serif truncate">{member.name}</strong>
+                      <span className="text-[11px] text-gold-600 font-medium block truncate">{member.role}</span>
+                      <span className="inline-flex items-center space-x-1 text-[11px] font-mono text-charcoal-600 mt-0.5">
+                        <Phone className="w-3 h-3 text-charcoal-400" />
                         <span>{member.phone}</span>
                       </span>
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setDetailsModalData({ member, title: `Monthly Incomplete (${selectedMonth})`, list: incompleteList })}
-                        className="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition cursor-pointer"
-                        title="Click to view monthly incomplete bookings"
-                      >
-                        {incompleteList.length}
-                      </button>
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setDetailsModalData({ member, title: `Monthly Due Bookings (${selectedMonth})`, list: dueBookingList })}
-                        className="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition cursor-pointer"
-                        title="Click to view monthly due bookings"
-                      >
-                        {dueBookingList.length}
-                      </button>
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setDetailsModalData({ member, title: `Daily Due Bookings (${selectedDate})`, list: todayDueList })}
-                        className="px-2.5 py-1 rounded-full bg-gold-50 hover:bg-gold-100 text-gold-700 border border-gold-200 font-bold text-[11px] transition cursor-pointer"
-                        title="Click to view daily due bookings"
-                      >
-                        {todayDueList.length}
-                      </button>
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setDetailsModalData({ member, title: `Daily Done Bookings (${selectedDate})`, list: todayDoneList })}
-                        className="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition cursor-pointer"
-                        title="Click to view daily done bookings"
-                      >
-                        {todayDoneList.length}
-                      </button>
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setDetailsModalData({ member, title: `Monthly Cancelled (${selectedMonth})`, list: cancelList })}
-                        className="px-2.5 py-1 rounded-full bg-charcoal-100 hover:bg-charcoal-200 text-charcoal-700 border border-sand-300 font-bold text-[11px] transition cursor-pointer"
-                        title="Click to view monthly cancelled bookings"
-                      >
-                        {cancelList.length}
-                      </button>
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCalendarModalStaff(member);
-                          setCalendarMonth(selectedDate.slice(0, 7));
-                          setCalendarSelectedDay(selectedDate);
-                        }}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-sand-100 hover:bg-charcoal-900 text-charcoal-800 hover:text-gold-300 border border-sand-200 text-[10px] font-bold uppercase tracking-wider transition"
-                        title="View Staff Monthly Schedule Calendar"
-                      >
-                        <Calendar className="w-3.5 h-3.5 text-gold-600" />
-                        <span>Calendar</span>
-                      </button>
-                    </td>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalData({ member, title: `Monthly Incomplete (${selectedMonth})`, list: incompleteList })}
+                      className="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 transition"
+                    >
+                      <span className="text-[9px] font-bold uppercase text-amber-700 block">Incomplete</span>
+                      <strong className="text-sm text-amber-900">{incompleteList.length}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalData({ member, title: `Monthly Due Bookings (${selectedMonth})`, list: dueBookingList })}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
+                    >
+                      <span className="text-[9px] font-bold uppercase text-rose-700 block">Total Due</span>
+                      <strong className="text-sm text-rose-900">{dueBookingList.length}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalData({ member, title: `Daily Due Bookings (${selectedDate})`, list: todayDueList })}
+                      className="p-2 rounded-xl bg-gold-50 hover:bg-gold-100 border border-gold-200 transition"
+                    >
+                      <span className="text-[9px] font-bold uppercase text-gold-700 block">Today Due</span>
+                      <strong className="text-sm text-gold-900">{todayDueList.length}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalData({ member, title: `Daily Done Bookings (${selectedDate})`, list: todayDoneList })}
+                      className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition col-span-1"
+                    >
+                      <span className="text-[9px] font-bold uppercase text-emerald-700 block">Today Done</span>
+                      <strong className="text-sm text-emerald-900">{todayDoneList.length}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalData({ member, title: `Monthly Cancelled (${selectedMonth})`, list: cancelList })}
+                      className="p-2 rounded-xl bg-charcoal-100 hover:bg-charcoal-200 border border-sand-300 transition col-span-2"
+                    >
+                      <span className="text-[9px] font-bold uppercase text-charcoal-600 block">Cancelled ({selectedMonth})</span>
+                      <strong className="text-sm text-charcoal-900">{cancelList.length}</strong>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalendarModalStaff(member);
+                      setCalendarMonth(selectedDate.slice(0, 7));
+                      setCalendarSelectedDay(selectedDate);
+                    }}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-sand-100 hover:bg-charcoal-900 text-charcoal-800 hover:text-gold-300 border border-sand-200 text-[10px] font-bold uppercase tracking-wider transition"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-gold-600" />
+                    <span>View Monthly Calendar</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          );
+        }
+
+        return (
+          <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs whitespace-nowrap">
+                <thead>
+                  <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                    <th className="py-3.5 px-5">Staff Stylist</th>
+                    <th className="py-3.5 px-4">Phone Number</th>
+                    <th className="py-3.5 px-4 text-center">Total Incomplete</th>
+                    <th className="py-3.5 px-4 text-center">Total Due Booking</th>
+                    <th className="py-3.5 px-4 text-center">Today Due Booking</th>
+                    <th className="py-3.5 px-4 text-center">Today Done</th>
+                    <th className="py-3.5 px-4 text-center">Total Cancel</th>
+                    <th className="py-3.5 px-5 text-right">Calendar</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                </thead>
+                <tbody className="divide-y divide-sand-100">
+                  {staffRows.map(({ member, incompleteList, dueBookingList, todayDueList, todayDoneList, cancelList }) => (
+                    <tr key={member.id} className="hover:bg-sand-50/70 transition">
+                      <td className="py-4 px-5">
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src={member.avatar || member.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}
+                            alt={member.name}
+                            className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
+                          />
+                          <div>
+                            <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
+                            <span className="text-[10px] text-gold-600 font-medium">{member.role}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-4 px-4 font-mono text-charcoal-700">
+                        <span className="inline-flex items-center space-x-1.5">
+                          <Phone className="w-3.5 h-3.5 text-charcoal-400 shrink-0" />
+                          <span>{member.phone}</span>
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsModalData({ member, title: `Monthly Incomplete (${selectedMonth})`, list: incompleteList })}
+                          className="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition cursor-pointer"
+                          title="Click to view monthly incomplete bookings"
+                        >
+                          {incompleteList.length}
+                        </button>
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsModalData({ member, title: `Monthly Due Bookings (${selectedMonth})`, list: dueBookingList })}
+                          className="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition cursor-pointer"
+                          title="Click to view monthly due bookings"
+                        >
+                          {dueBookingList.length}
+                        </button>
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsModalData({ member, title: `Daily Due Bookings (${selectedDate})`, list: todayDueList })}
+                          className="px-2.5 py-1 rounded-full bg-gold-50 hover:bg-gold-100 text-gold-700 border border-gold-200 font-bold text-[11px] transition cursor-pointer"
+                          title="Click to view daily due bookings"
+                        >
+                          {todayDueList.length}
+                        </button>
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsModalData({ member, title: `Daily Done Bookings (${selectedDate})`, list: todayDoneList })}
+                          className="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition cursor-pointer"
+                          title="Click to view daily done bookings"
+                        >
+                          {todayDoneList.length}
+                        </button>
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsModalData({ member, title: `Monthly Cancelled (${selectedMonth})`, list: cancelList })}
+                          className="px-2.5 py-1 rounded-full bg-charcoal-100 hover:bg-charcoal-200 text-charcoal-700 border border-sand-300 font-bold text-[11px] transition cursor-pointer"
+                          title="Click to view monthly cancelled bookings"
+                        >
+                          {cancelList.length}
+                        </button>
+                      </td>
+                      <td className="py-4 px-5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCalendarModalStaff(member);
+                            setCalendarMonth(selectedDate.slice(0, 7));
+                            setCalendarSelectedDay(selectedDate);
+                          }}
+                          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-sand-100 hover:bg-charcoal-900 text-charcoal-800 hover:text-gold-300 border border-sand-200 text-[10px] font-bold uppercase tracking-wider transition"
+                          title="View Staff Monthly Schedule Calendar"
+                        >
+                          <Calendar className="w-3.5 h-3.5 text-gold-600" />
+                          <span>Calendar</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Staff-Wise Monthly Schedule Calendar Modal */}
       {calendarModalStaff && (() => {

@@ -12,6 +12,7 @@ import {
   INITIAL_GALLERY
 } from '../services/dataStore';
 import { checkStaffSlotAvailability, calculateEndTime } from '../services/schedulingEngine';
+import { getBackendOrigin } from '../services/api';
 
 const SalonContext = createContext();
 
@@ -150,10 +151,8 @@ export const SalonProvider = ({ children }) => {
     return () => window.removeEventListener('storage', handleCrossTabSync);
   }, []);
 
-  // Dynamic Multi-Device Cross-Sync (Syncs bookings made on mobile phones to Admin PC)
-  const syncEndpoint = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-    ? `${window.location.protocol}//${window.location.hostname}:5000/api/sync`
-    : 'http://localhost:5000/api/sync';
+  // Dynamic Multi-Device & Cloud Cross-Sync (supports Render, localhost, and LAN IP)
+  const syncEndpoint = `${getBackendOrigin()}/api/sync`;
 
   const lastLocalStaffMutationRef = useRef(0);
   const lastLocalServiceMutationRef = useRef(0);

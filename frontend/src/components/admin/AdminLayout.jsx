@@ -18,7 +18,8 @@ export default function AdminLayout() {
     }
   });
 
-  const activeAdminTheme = settings?.portalTheme || adminTheme;
+  const rawAdminTheme = settings?.portalTheme || adminTheme;
+  const activeAdminTheme = rawAdminTheme === 'rose' ? 'gold' : rawAdminTheme;
 
   const handleSelectAdminTheme = (themeId) => {
     setAdminTheme(themeId);

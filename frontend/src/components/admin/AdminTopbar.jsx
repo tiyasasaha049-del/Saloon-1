@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom';
 const ADMIN_THEMES = [
   { id: 'gold', name: 'Royal Gold & Ivory', swatch: '#b89224', bgSwatch: '#F6F5F2' },
   { id: 'dark', name: 'Obsidian Dark', swatch: '#d4af37', bgSwatch: '#0b0e14' },
-  { id: 'rose', name: 'Rose Gold & Blush', swatch: '#be5a79', bgSwatch: '#fdf6f7' },
   { id: 'emerald', name: 'Emerald & Jade', swatch: '#059669', bgSwatch: '#f3faf7' },
   { id: 'sapphire', name: 'Sapphire & Slate', swatch: '#2563eb', bgSwatch: '#f4f7fb' }
 ];

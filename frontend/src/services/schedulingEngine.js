@@ -148,6 +148,136 @@ export function checkStaffSlotAvailability({
 }
 
 /**
+ * Parses a slot entry ("HH:MM", "HH:MM-HH:MM", or { startTime, endTime })
+ * into a normalized { startTime, endTime } pair.
+ */
+function normalizeSlotRange(entry, fallbackInterval) {
+  const interval = Math.max(5, Number(fallbackInterval) || 15);
+  let rawStart = '';
+  let rawEnd = '';
+
+  if (typeof entry === 'string') {
+    const parts = entry.trim().split('-').map(p => p.trim());
+    rawStart = parts[0] || '';
+    rawEnd = parts[1] || '';
+  } else if (entry && typeof entry === 'object') {
+    rawStart = String(entry.startTime || '').trim();
+    rawEnd = String(entry.endTime || '').trim();
+  }
+
+  if (!/^\d{1,2}:\d{2}$/.test(rawStart)) return null;
+  const [sh, sm] = rawStart.split(':').map(Number);
+  const startMins = sh * 60 + sm;
+  const startTime = minutesToTime(startMins);
+
+  let endMins = startMins + interval;
+  if (/^\d{1,2}:\d{2}$/.test(rawEnd)) {
+    const [eh, em] = rawEnd.split(':').map(Number);
+    const parsedEnd = eh * 60 + em;
+    if (parsedEnd > startMins) {
+      endMins = parsedEnd;
+    }
+  }
+  const endTime = minutesToTime(endMins);
+
+  return {
+    key: `${startTime}-${endTime}`,
+    startTime,
+    endTime,
+    formattedTime: formatTime12Hour(startTime),
+    formattedEndTime: formatTime12Hour(endTime),
+    formattedRange: `${formatTime12Hour(startTime)} - ${formatTime12Hour(endTime)}`
+  };
+}
+
+/**
+ * Builds the ordered list of configured slot ranges ({ startTime, endTime, ... }) from salon settings.
+ * Supports either custom explicit slot entries or start-to-end stepping by slotIntervalMinutes.
+ */
+export function getConfiguredSlotRanges(settings) {
+  const interval = Math.max(5, Number(settings?.slotIntervalMinutes) || 15);
+
+  if (settings?.useCustomTimeSlots && Array.isArray(settings?.customTimeSlots) && settings.customTimeSlots.length > 0) {
+    const byStart = new Map();
+    for (const raw of settings.customTimeSlots) {
+      const normalized = normalizeSlotRange(raw, interval);
+      if (normalized && !byStart.has(normalized.startTime)) {
+        byStart.set(normalized.startTime, normalized);
+      }
+    }
+    return Array.from(byStart.values()).sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+  }
+
+  const startMins = timeToMinutes(settings?.bookingSlotStartTime || settings?.openingTime || '10:00');
+  const endMins = timeToMinutes(settings?.bookingSlotEndTime || settings?.closingTime || '21:00');
+
+  if (endMins <= startMins) return [];
+
+  const ranges = [];
+  for (let mins = startMins; mins < endMins; mins += interval) {
+    const startTime = minutesToTime(mins);
+    const endTime = minutesToTime(mins + interval);
+    ranges.push({
+      key: `${startTime}-${endTime}`,
+      startTime,
+      endTime,
+      formattedTime: formatTime12Hour(startTime),
+      formattedEndTime: formatTime12Hour(endTime),
+      formattedRange: `${formatTime12Hour(startTime)} - ${formatTime12Hour(endTime)}`
+    });
+  }
+  return ranges;
+}
+
+/**
+ * Builds the ordered list of configured slot start times ("HH:MM") from salon settings.
+ */
+export function getConfiguredSlotTimes(settings) {
+  return getConfiguredSlotRanges(settings).map((slot) => slot.startTime);
+}
+
+/**
+ * Generates customer-facing booking time slots.
+ * Keeps all configured slots enabled and only marks a slot unavailable/disabled
+ * when a customer has already booked that time slot on the selected date.
+ */
+export function generateCustomerTimeSlots({
+  dateStr,
+  staffId = 'any',
+  existingAppointments = [],
+  settings
+}) {
+  if (!dateStr) return [];
+
+  const configuredRanges = getConfiguredSlotRanges(settings);
+  const bookedStartTimes = new Set(
+    (existingAppointments || [])
+      .filter((apt) => {
+        if (!apt || apt.status === 'cancelled') return false;
+        if (apt.date !== dateStr) return false;
+        if (staffId && staffId !== 'any') {
+          return apt.staffId === staffId;
+        }
+        return true;
+      })
+      .map((apt) => apt.startTime)
+  );
+
+  return configuredRanges.map((slot) => {
+    const isAlreadyBooked = bookedStartTimes.has(slot.startTime);
+    return {
+      time: slot.startTime,
+      endTime: slot.endTime,
+      formattedTime: slot.formattedTime,
+      formattedEndTime: slot.formattedEndTime,
+      formattedRange: slot.formattedRange,
+      isAvailable: !isAlreadyBooked,
+      reason: isAlreadyBooked ? 'Booked' : 'Available'
+    };
+  });
+}
+
+/**
  * Generates all time slots for a given date, service, and staff member (or any staff)
  * includeBooked = true ensures booked/unavailable slots are returned with isAvailable: false
  * so the UI can change their color and disable selection.
@@ -163,9 +293,7 @@ export function generateAvailableSlots({
 }) {
   if (!service || !dateStr) return [];
 
-  const interval = settings?.slotIntervalMinutes || 15;
-  const salonOpen = timeToMinutes(settings?.openingTime || '10:00');
-  const salonClose = timeToMinutes(settings?.closingTime || '21:00');
+  const salonClose = timeToMinutes(settings?.bookingSlotEndTime || settings?.closingTime || '21:00');
 
   // Filter eligible staff for this service
   let eligibleStaff = allStaff.filter(s => s.isActive && s.assignedServiceIds?.includes(service.id));
@@ -179,9 +307,13 @@ export function generateAvailableSlots({
 
   const slots = [];
   const duration = service.duration;
+  const configuredTimes = getConfiguredSlotTimes(settings);
 
-  for (let mins = salonOpen; mins + duration <= salonClose; mins += interval) {
-    const startTime = minutesToTime(mins);
+  for (const startTime of configuredTimes) {
+    const mins = timeToMinutes(startTime);
+    if (!settings?.useCustomTimeSlots && mins + duration > salonClose) {
+      continue;
+    }
     const endTime = minutesToTime(mins + duration);
 
     // Find all staff who are free for this slot

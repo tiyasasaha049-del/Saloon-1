@@ -6,12 +6,14 @@ import {
 import { useSalon } from '../../context/SalonContext';
 import InvoicePrintModal from '../../components/admin/InvoicePrintModal';
 import { formatTime12Hour } from '../../services/schedulingEngine';
+import ViewModeToggle from '../../components/admin/ViewModeToggle';
 
 export default function BillingPaymentsPage() {
   const { invoices, customers, staff, services, categories, products, settings, createInvoice, updateInvoicePayment, updateInvoice, deleteInvoice } = useSalon();
 
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [viewMode, setViewMode] = useState('list');
   const [activePrintInvoice, setActivePrintInvoice] = useState(null);
   const [historyInvoice, setHistoryInvoice] = useState(null);
 
@@ -224,9 +226,9 @@ export default function BillingPaymentsPage() {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-charcoal-900 truncate sm:whitespace-normal">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-charcoal-900 leading-tight whitespace-normal">
             Billing & Invoices Management
           </h1>
         </div>
@@ -247,9 +249,9 @@ export default function BillingPaymentsPage() {
             setInvPaidAmount('');
             setIsInvoiceModalOpen(true);
           }}
-          className="px-5 py-2.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-xs font-semibold uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5 self-start sm:self-auto"
+          className="px-2.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition shadow-sm flex items-center space-x-1 sm:space-x-1.5 shrink-0 whitespace-nowrap"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>Generate Tax Invoice (POS)</span>
         </button>
       </div>
@@ -269,143 +271,221 @@ export default function BillingPaymentsPage() {
           ))}
         </div>
 
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search invoice #, guest, phone..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl focus:border-gold-500 text-charcoal-800"
-          />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-72">
+            <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search invoice #, guest, phone..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl focus:border-gold-500 text-charcoal-800"
+            />
+          </div>
+          <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
         </div>
       </div>
 
-      {/* Invoices List Table */}
-      <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-6">Invoice #</th>
-                <th className="py-3 px-4">Date &amp; Time</th>
-                <th className="py-3 px-4">Guest</th>
-                <th className="py-3 px-4">Total ({settings.currencySymbol})</th>
-                <th className="py-3 px-4">Paid</th>
-                <th className="py-3 px-4">Due</th>
-                <th className="py-3 px-4">Method & Status</th>
-                <th className="py-3 px-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand-100">
+      {/* Invoices List or Card View */}
+      {(() => {
+        const renderInvoiceActions = (inv) => (
+          <>
+            {(inv.dueAmount || 0) > 0 && (
+              <button
+                onClick={() => {
+                  setSettlingInvoice(inv);
+                  setSettleAmount(inv.dueAmount);
+                }}
+                className="px-2.5 py-1 text-gold-700 bg-gold-50 hover:bg-gold-100 rounded-lg text-[10px] font-bold uppercase tracking-wider"
+              >
+                Collect Due
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setHistoryInvoice(inv)}
+              className="px-2.5 py-1 text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
+              title="Payment History"
+            >
+              <History className="w-3 h-3" />
+              <span>History</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenEditInvoice(inv)}
+              className="px-2.5 py-1 text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
+              title="Edit Bill"
+            >
+              <Edit2 className="w-3 h-3" />
+              <span>Edit</span>
+            </button>
+            <button
+              onClick={() => setActivePrintInvoice(inv)}
+              className="px-2.5 py-1 text-charcoal-700 hover:text-charcoal-900 bg-sand-100 hover:bg-sand-200 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
+            >
+              <Printer className="w-3 h-3" />
+              <span>Print / PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDeleteInvoice(inv)}
+              className="px-2.5 py-1 text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
+              title="Delete Bill"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Delete</span>
+            </button>
+          </>
+        );
+
+        if (viewMode === 'card') {
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredInvoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-sand-50/80 transition">
-                  <td className="py-4 px-6 font-mono font-bold text-charcoal-900">
-                    <span>{inv.invoiceNumber}</span>
-                    {inv.source === 'qr_self_service' && (
-                      <span className="mt-1 inline-block px-1.5 py-0.5 rounded bg-gold-50 text-gold-700 border border-gold-200 font-sans text-[9px] font-bold uppercase tracking-wider">
-                        QR Booking
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-4 px-4 whitespace-nowrap text-charcoal-700">
-                    <span className="font-semibold block">{inv.date}</span>
-                    {inv.bookingTime && (
-                      <span className="text-[10px] text-gold-700 font-bold block">
-                        {formatTime12Hour(inv.bookingTime)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-4 px-4">
-                    <strong className="block text-charcoal-900 font-serif">{inv.customerName}</strong>
-                    <span className="text-[10px] text-charcoal-500 block">{inv.customerPhone}</span>
-                    {Array.isArray(inv.items) && inv.items.length > 0 && (
-                      <span className="text-[10px] text-charcoal-400 block max-w-[200px] truncate" title={inv.items.map(i => i.name).join(', ')}>
-                        {inv.items.map(i => i.name).join(', ')}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-4 px-4 font-serif font-bold text-charcoal-900 text-sm whitespace-nowrap">
-                    {settings.currencySymbol}{(inv.grandTotal || 0).toLocaleString('en-IN')}
-                    <span className="text-[9px] text-charcoal-400 block font-sans font-normal">
-                      Incl. {inv.gstRate ?? 18}% GST ({settings.currencySymbol}{(inv.totalTax || 0).toLocaleString('en-IN')})
-                    </span>
-                  </td>
-                  <td className="py-4 px-4 font-semibold text-emerald-700 whitespace-nowrap">
-                    {settings.currencySymbol}{(inv.paidAmount || 0).toLocaleString('en-IN')}
-                  </td>
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    {(inv.dueAmount || 0) > 0 ? (
-                      <span className="font-bold text-red-600">
-                        {settings.currencySymbol}{(inv.dueAmount || 0).toLocaleString('en-IN')}
-                      </span>
-                    ) : (
-                      <span className="text-charcoal-400">₹0</span>
-                    )}
-                  </td>
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${(inv.paymentStatus || 'Pending') === 'Paid'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : (inv.paymentStatus || 'Pending') === 'Partial'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-red-100 text-red-800'
-                      }`}>
-                      {inv.paymentStatus || 'Pending'} ({inv.paymentMethod || 'Pay at Salon'})
-                    </span>
-                  </td>
-                  <td className="py-4 px-6 text-right space-x-1.5 whitespace-nowrap">
-                    {inv.dueAmount > 0 && (
-                      <button
-                        onClick={() => {
-                          setSettlingInvoice(inv);
-                          setSettleAmount(inv.dueAmount);
-                        }}
-                        className="px-2.5 py-1 text-gold-700 bg-gold-50 hover:bg-gold-100 rounded-lg text-[10px] font-bold uppercase tracking-wider"
-                      >
-                        Collect Due
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setHistoryInvoice(inv)}
-                      className="px-2.5 py-1 text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
-                      title="Payment History"
-                    >
-                      <History className="w-3 h-3" />
-                      <span>History</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditInvoice(inv)}
-                      className="px-2.5 py-1 text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
-                      title="Edit Bill"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      onClick={() => setActivePrintInvoice(inv)}
-                      className="px-2.5 py-1 text-charcoal-700 hover:text-charcoal-900 bg-sand-100 hover:bg-sand-200 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
-                    >
-                      <Printer className="w-3 h-3" />
-                      <span>Print / PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteInvoice(inv)}
-                      className="px-2.5 py-1 text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center space-x-1"
-                      title="Delete Bill"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Delete</span>
-                    </button>
-                  </td>
-                </tr>
+                <div key={inv.id} className="bg-white rounded-3xl border border-sand-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-xs font-bold text-charcoal-900 block">{inv.invoiceNumber}</span>
+                        <span className="text-[11px] text-charcoal-500">
+                          {inv.date}{inv.bookingTime ? ` • ${formatTime12Hour(inv.bookingTime)}` : ''}
+                        </span>
+                      </div>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${(inv.paymentStatus || 'Pending') === 'Paid'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : (inv.paymentStatus || 'Pending') === 'Partial'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-red-100 text-red-800'
+                          }`}>
+                          {inv.paymentStatus || 'Pending'} ({inv.paymentMethod || 'Pay at Salon'})
+                        </span>
+                        {inv.source === 'qr_self_service' && (
+                          <span className="px-1.5 py-0.5 rounded bg-gold-50 text-gold-700 border border-gold-200 text-[9px] font-bold uppercase">QR Booking</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <strong className="block text-base font-serif text-charcoal-900">{inv.customerName}</strong>
+                      <span className="text-xs text-charcoal-500 block">{inv.customerPhone}</span>
+                      {Array.isArray(inv.items) && inv.items.length > 0 && (
+                        <span className="text-[11px] text-charcoal-400 block mt-0.5 truncate" title={inv.items.map(i => i.name).join(', ')}>
+                          {inv.items.map(i => i.name).join(', ')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-sand-50 border border-sand-200 text-center">
+                      <div>
+                        <span className="text-[9px] font-bold uppercase text-charcoal-400 block">Total</span>
+                        <strong className="font-serif text-sm text-charcoal-900">{settings.currencySymbol}{(inv.grandTotal || 0).toLocaleString('en-IN')}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[9px] font-bold uppercase text-emerald-700 block">Paid</span>
+                        <strong className="font-serif text-sm text-emerald-700">{settings.currencySymbol}{(inv.paidAmount || 0).toLocaleString('en-IN')}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[9px] font-bold uppercase text-rose-700 block">Due</span>
+                        <strong className={`font-serif text-sm ${(inv.dueAmount || 0) > 0 ? 'text-red-600' : 'text-charcoal-400'}`}>
+                          {settings.currencySymbol}{(inv.dueAmount || 0).toLocaleString('en-IN')}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-sand-100 flex flex-wrap gap-1.5">
+                    {renderInvoiceActions(inv)}
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                    <th className="py-3 px-6">Invoice #</th>
+                    <th className="py-3 px-4">Date &amp; Time</th>
+                    <th className="py-3 px-4">Guest</th>
+                    <th className="py-3 px-4">Total ({settings.currencySymbol})</th>
+                    <th className="py-3 px-4">Paid</th>
+                    <th className="py-3 px-4">Due</th>
+                    <th className="py-3 px-4">Method & Status</th>
+                    <th className="py-3 px-6 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sand-100">
+                  {filteredInvoices.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-sand-50/80 transition">
+                      <td className="py-4 px-6 font-mono font-bold text-charcoal-900">
+                        <span>{inv.invoiceNumber}</span>
+                        {inv.source === 'qr_self_service' && (
+                          <span className="mt-1 inline-block px-1.5 py-0.5 rounded bg-gold-50 text-gold-700 border border-gold-200 font-sans text-[9px] font-bold uppercase tracking-wider">
+                            QR Booking
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap text-charcoal-700">
+                        <span className="font-semibold block">{inv.date}</span>
+                        {inv.bookingTime && (
+                          <span className="text-[10px] text-gold-700 font-bold block">
+                            {formatTime12Hour(inv.bookingTime)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4">
+                        <strong className="block text-charcoal-900 font-serif">{inv.customerName}</strong>
+                        <span className="text-[10px] text-charcoal-500 block">{inv.customerPhone}</span>
+                        {Array.isArray(inv.items) && inv.items.length > 0 && (
+                          <span className="text-[10px] text-charcoal-400 block max-w-[200px] truncate" title={inv.items.map(i => i.name).join(', ')}>
+                            {inv.items.map(i => i.name).join(', ')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 font-serif font-bold text-charcoal-900 text-sm whitespace-nowrap">
+                        {settings.currencySymbol}{(inv.grandTotal || 0).toLocaleString('en-IN')}
+                        <span className="text-[9px] text-charcoal-400 block font-sans font-normal">
+                          Incl. {inv.gstRate ?? 18}% GST ({settings.currencySymbol}{(inv.totalTax || 0).toLocaleString('en-IN')})
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 font-semibold text-emerald-700 whitespace-nowrap">
+                        {settings.currencySymbol}{(inv.paidAmount || 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        {(inv.dueAmount || 0) > 0 ? (
+                          <span className="font-bold text-red-600">
+                            {settings.currencySymbol}{(inv.dueAmount || 0).toLocaleString('en-IN')}
+                          </span>
+                        ) : (
+                          <span className="text-charcoal-400">₹0</span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${(inv.paymentStatus || 'Pending') === 'Paid'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : (inv.paymentStatus || 'Pending') === 'Partial'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-red-100 text-red-800'
+                          }`}>
+                          {inv.paymentStatus || 'Pending'} ({inv.paymentMethod || 'Pay at Salon'})
+                        </span>
+                      </td>
+                      <td className="py-4 px-6 text-right space-x-1.5 whitespace-nowrap">
+                        {renderInvoiceActions(inv)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* POS Create Invoice Modal */}
       {isInvoiceModalOpen && (

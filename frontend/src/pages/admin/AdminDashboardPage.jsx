@@ -107,81 +107,66 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-        {/* Card 1: Today's Appointments */}
-        <div className="bg-white p-3.5 md:p-4 lg:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center gap-2 min-w-0 overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-              Today's Bookings
-            </span>
-            <div className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-              {todaysAppointments.length}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6">
+        {[
+          {
+            label: "Today's Bookings",
+            value: todaysAppointments.length,
+            sub: `${todaysAppointments.filter(a => a.status === 'confirmed').length} Confirmed`,
+            subClass: 'text-emerald-600',
+            SubIcon: TrendingUp,
+            iconBox: 'bg-amber-50 border-amber-200 text-gold-600',
+            Icon: CalendarDays
+          },
+          {
+            label: 'Registered Clients',
+            value: totalCustomersCount,
+            sub: `${customers.filter(c => c.tier === 'Platinum VIP').length} Platinum VIP`,
+            subClass: 'text-charcoal-500',
+            SubIcon: null,
+            iconBox: 'bg-blue-50 border-blue-200 text-blue-600',
+            Icon: Users
+          },
+          {
+            label: "Today's Gross Collections",
+            value: `${settings.currencySymbol}${todaysRevenue.toLocaleString('en-IN')}`,
+            sub: `${todaysInvoices.length} Settled`,
+            subClass: 'text-emerald-600',
+            SubIcon: TrendingUp,
+            iconBox: 'bg-emerald-50 border-emerald-200 text-emerald-600',
+            Icon: DollarSign
+          },
+          {
+            label: 'Outstanding Dues',
+            value: `${settings.currencySymbol}${totalPendingPayments.toLocaleString('en-IN')}`,
+            sub: `${appointments.filter(a => a.paymentStatus === 'pending').length} Pending`,
+            subClass: 'text-amber-600',
+            SubIcon: AlertCircle,
+            iconBox: 'bg-rose-50 border-rose-200 text-rose-600',
+            Icon: Clock
+          }
+        ].map(({ label, value, sub, subClass, SubIcon, iconBox, Icon }) => (
+          <div
+            key={label}
+            className="bg-white p-2.5 sm:p-4 lg:p-6 rounded-xl sm:rounded-3xl border border-sand-200 shadow-sm flex items-start sm:items-center justify-between gap-1.5 sm:gap-2 min-w-0 overflow-hidden"
+          >
+            <div className="min-w-0 flex-1">
+              <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block leading-tight">
+                {label}
+              </span>
+              <div className="font-serif text-lg sm:text-2xl lg:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
+                {value}
+              </div>
+              <span className={`text-[9.5px] sm:text-[11px] font-medium flex items-center mt-0.5 sm:mt-1 ${subClass}`}>
+                {SubIcon && <SubIcon className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 mr-1 shrink-0" />}
+                <span className="truncate">{sub}</span>
+              </span>
             </div>
-            <span className="text-[10px] sm:text-[11px] text-emerald-600 font-medium flex items-center mt-1">
-              <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 shrink-0" />
-              <span className="truncate">{todaysAppointments.filter(a => a.status === 'confirmed').length} Confirmed</span>
-            </span>
-          </div>
-          <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-gold-600 mt-2 sm:mt-0 self-end sm:self-auto shrink-0">
-            <CalendarDays className="w-4 h-4 lg:w-6 lg:h-6" />
-          </div>
-        </div>
-
-        {/* Card 2: Total Customers */}
-        <div className="bg-white p-3.5 md:p-4 lg:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center gap-2 min-w-0 overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-              Registered Clients
-            </span>
-            <div className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-              {totalCustomersCount}
+            <div className={`w-7 h-7 sm:w-9 sm:h-9 lg:w-12 lg:h-12 rounded-lg sm:rounded-xl lg:rounded-2xl border flex items-center justify-center shrink-0 ${iconBox}`}>
+              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-6 lg:h-6" />
             </div>
-            <span className="text-[10px] sm:text-[11px] text-charcoal-500 font-medium block mt-1 truncate">
-              {customers.filter(c => c.tier === 'Platinum VIP').length} Platinum VIP
-            </span>
           </div>
-          <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 mt-2 sm:mt-0 self-end sm:self-auto shrink-0">
-            <Users className="w-4 h-4 lg:w-6 lg:h-6" />
-          </div>
-        </div>
-
-        {/* Card 3: Today's Revenue */}
-        <div className="bg-white p-3.5 md:p-4 lg:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center gap-2 min-w-0 overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-              Today's Gross Collections
-            </span>
-            <div className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-              {settings.currencySymbol}{todaysRevenue.toLocaleString('en-IN')}
-            </div>
-            <span className="text-[10px] sm:text-[11px] text-emerald-600 font-medium flex items-center mt-1">
-              <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 shrink-0" />
-              <span className="truncate">{todaysInvoices.length} Settled</span>
-            </span>
-          </div>
-          <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mt-2 sm:mt-0 self-end sm:self-auto shrink-0">
-            <DollarSign className="w-4 h-4 lg:w-6 lg:h-6" />
-          </div>
-        </div>
-
-        {/* Card 4: Pending Payments */}
-        <div className="bg-white p-3.5 md:p-4 lg:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center gap-2 min-w-0 overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-              Outstanding Dues
-            </span>
-            <div className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-              {settings.currencySymbol}{totalPendingPayments.toLocaleString('en-IN')}
-            </div>
-            <span className="text-[10px] sm:text-[11px] text-amber-600 font-medium flex items-center mt-1">
-              <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 shrink-0" />
-              <span className="truncate">{appointments.filter(a => a.paymentStatus === 'pending').length} Pending</span>
-            </span>
-          </div>
-          <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mt-2 sm:mt-0 self-end sm:self-auto shrink-0">
-            <Clock className="w-4 h-4 lg:w-6 lg:h-6" />
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* Middle Row: Revenue Chart & Today's Schedule */}

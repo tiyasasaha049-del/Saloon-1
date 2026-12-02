@@ -8,7 +8,9 @@ import {
   QrCode, Copy, Printer
 } from 'lucide-react';
 import { useSalon } from '../../context/SalonContext';
+import { getBackendOrigin } from '../../services/api';
 import { formatTime12Hour } from '../../services/schedulingEngine';
+import ViewModeToggle from '../../components/admin/ViewModeToggle';
 import {
   extractFaceEmbeddingFromCanvas,
   acquireLiveCameraStream,
@@ -18,8 +20,9 @@ import {
 export default function StaffManagementPage() {
   const { staff, services, appointments, invoices, addStaff, updateStaff, deleteStaff, settings } = useSalon();
 
-  // Active Main Section View: 'roster' | 'attendance' | 'salary'
+  // Active Main Section View: 'roster' | 'attendance' | 'salary' | 'salary_report'
   const [activeSection, setActiveSection] = useState('roster');
+  const [directoryViewMode, setDirectoryViewMode] = useState('list');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStaffId, setEditingStaffId] = useState(null);
@@ -1065,9 +1068,7 @@ export default function StaffManagementPage() {
       existing[staffId] = profile;
       localStorage.setItem('aura_staff_face_profiles', JSON.stringify(existing));
 
-      const baseOrigin = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-        ? `${window.location.protocol}//${window.location.hostname}:5000`
-        : 'http://localhost:5000';
+      const baseOrigin = getBackendOrigin();
       const healthRes = await fetch(`${baseOrigin}/api/health`, { cache: 'no-store' }).catch(() => null);
       if (healthRes?.ok) {
         const healthData = await healthRes.json().catch(() => ({}));
@@ -1167,18 +1168,18 @@ export default function StaffManagementPage() {
   return (
     <div className="space-y-6 sm:space-y-8 max-w-full overflow-hidden">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-charcoal-900 truncate sm:whitespace-normal">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-charcoal-900 leading-tight whitespace-normal">
             Staff & Schedule Administration
           </h1>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="px-4 sm:px-5 py-2.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-xs font-semibold uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-1.5 w-full sm:w-auto shrink-0"
+          className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-1 sm:space-x-1.5 shrink-0 whitespace-nowrap"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>Add Staff Member</span>
         </button>
       </div>
@@ -1232,12 +1233,16 @@ export default function StaffManagementPage() {
           <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-500 shrink-0" />
           <span className="truncate">Salary Report</span>
         </button>
+
+        <div className="col-span-2 sm:ml-auto flex justify-end">
+          <ViewModeToggle viewMode={directoryViewMode} onChange={setDirectoryViewMode} />
+        </div>
       </div>
 
-      {/* SECTION 1: STAFF ROSTER CARDS */}
+      {/* SECTION 1: STAFF ROSTER (LIST OR CARD VIEW) */}
       {activeSection === 'roster' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {staff.length === 0 ? (
+        staff.length === 0 ? (
+          <div className="grid grid-cols-1">
             <div className="col-span-full py-16 text-center bg-white rounded-3xl border border-sand-200 p-8 shadow-sm">
               <UserCheck className="w-12 h-12 text-gold-400 mx-auto mb-3" />
               <h3 className="font-serif font-bold text-lg text-charcoal-900 mb-1">No Staff Registered Yet</h3>
@@ -1251,8 +1256,109 @@ export default function StaffManagementPage() {
                 <span>Add Staff Member</span>
               </button>
             </div>
-          ) : (
-            staff.map((member, idx) => {
+          </div>
+        ) : directoryViewMode === 'list' ? (
+          <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs whitespace-nowrap">
+                <thead>
+                  <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                    <th className="py-3.5 px-6">Staff Member</th>
+                    <th className="py-3.5 px-4">Seat</th>
+                    <th className="py-3.5 px-4">Shift &amp; Break</th>
+                    <th className="py-3.5 px-4">Weekly Off</th>
+                    <th className="py-3.5 px-4">Services</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-6 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sand-100">
+                  {staff.map((member, idx) => {
+                    const seatNumber = member.stationNumber || String(idx + 1);
+                    const memberAppointments = appointments.filter(a => a.staffId === member.id && a.status !== 'cancelled');
+                    return (
+                      <tr key={member.id} className="hover:bg-sand-50/80 transition">
+                        <td className="py-3.5 px-6">
+                          <div className="flex items-center space-x-3">
+                            <img src={member.avatar} alt={member.name} className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0" />
+                            <div>
+                              <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
+                              <span className="text-[10px] text-gold-600 font-medium block">{member.role}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded-md bg-gold-50 border border-gold-200 text-gold-800 text-[10px] font-bold">
+                            Seat #{seatNumber}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-charcoal-700">
+                          <strong className="block text-charcoal-900">{member.workingHours?.start} – {member.workingHours?.end}</strong>
+                          <span className="text-[10px] text-charcoal-500">Break: {member.breakSchedule?.start} – {member.breakSchedule?.end}</span>
+                        </td>
+                        <td className="py-3.5 px-4 text-charcoal-700 font-medium">
+                          {dayNames[member.weeklyOff !== undefined ? member.weeklyOff : 1]}
+                        </td>
+                        <td className="py-3.5 px-4 text-charcoal-700 font-semibold">
+                          {member.assignedServiceIds?.length || 0} certified
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${member.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-charcoal-100 text-charcoal-500'}`}>
+                            {member.isActive ? 'Active' : 'Off'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-6 text-right space-x-1.5">
+                          <button
+                            onClick={() => setSelectedStaffDetails(member)}
+                            className="px-2.5 py-1 text-charcoal-700 hover:text-gold-600 font-bold uppercase tracking-wider inline-flex items-center space-x-1 rounded-lg bg-sand-100 hover:bg-sand-200 transition text-[10px]"
+                          >
+                            <Eye className="w-3 h-3 text-gold-600" />
+                            <span>Details</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStaffQr(member, seatNumber)}
+                            className="px-2.5 py-1 text-charcoal-900 hover:text-gold-700 font-bold uppercase tracking-wider inline-flex items-center space-x-1 rounded-lg bg-gold-50 hover:bg-gold-100 border border-gold-200 transition text-[10px]"
+                          >
+                            <QrCode className="w-3 h-3 text-gold-600" />
+                            <span>QR</span>
+                          </button>
+                          <button
+                            onClick={() => setSelectedStaffAgenda(member)}
+                            className="px-2.5 py-1 text-gold-700 bg-gold-50 hover:bg-gold-100 rounded-lg font-semibold uppercase tracking-wider inline-flex items-center space-x-1 text-[10px]"
+                          >
+                            <Calendar className="w-3 h-3" />
+                            <span>Agenda ({memberAppointments.length})</span>
+                          </button>
+                          <button
+                            onClick={() => handleOpenEdit(member)}
+                            className="p-1.5 text-charcoal-600 hover:text-gold-600 rounded-lg hover:bg-sand-100 transition inline-flex items-center align-middle"
+                            title="Edit Staff"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (confirm(`Remove staff member ${member.name}?`)) {
+                                deleteStaff(member.id);
+                              }
+                            }}
+                            className="p-1.5 text-charcoal-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition inline-flex items-center align-middle"
+                            title="Delete Staff"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {staff.map((member, idx) => {
               const seatNumber = member.stationNumber || String(idx + 1);
               const memberAppointments = appointments.filter(a => a.staffId === member.id && a.status !== 'cancelled');
               return (
@@ -1392,26 +1498,27 @@ export default function StaffManagementPage() {
                   </div>
                 </div>
               );
-            }))}
+            })}
         </div>
+        )
       )}
 
       {/* SECTION 2: STAFF ATTENDANCE TRACKER */}
       {activeSection === 'attendance' && (
         <div className="space-y-6">
           {/* Attendance Controls Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-3xl border border-sand-200">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 w-full lg:w-auto">
-              <span className="text-xs font-bold uppercase tracking-wider text-charcoal-700 whitespace-nowrap">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between md:flex-nowrap gap-2.5 bg-white p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-sand-200">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 w-full md:w-auto">
+              <span className="text-[10px] xl:text-xs font-bold uppercase tracking-wider text-charcoal-700 whitespace-nowrap shrink-0">
                 Attendance Date:
               </span>
-              <div className="relative flex items-center gap-2 w-full sm:w-auto" ref={datePickerContainerRef}>
+              <div className="relative flex items-center gap-1.5 flex-1 md:flex-none" ref={datePickerContainerRef}>
                 <button
                   type="button"
                   onClick={toggleAttendanceCalendar}
-                  className="flex-1 sm:w-44 px-3 py-2 sm:py-1.5 text-xs bg-sand-50 border border-sand-200 hover:border-gold-400 rounded-xl font-semibold text-charcoal-900 flex items-center justify-between transition"
+                  className="flex-1 md:w-32 xl:w-40 px-2.5 py-1.5 text-[11px] xl:text-xs bg-sand-50 border border-sand-200 hover:border-gold-400 rounded-xl font-semibold text-charcoal-900 flex items-center justify-between gap-1.5 transition"
                 >
-                  <span className="font-mono">{formatDisplayAttendanceDate(attendanceDate)}</span>
+                  <span className="font-mono whitespace-nowrap">{formatDisplayAttendanceDate(attendanceDate)}</span>
                   <Calendar className="w-3.5 h-3.5 text-charcoal-500 shrink-0" />
                 </button>
                 <button
@@ -1420,7 +1527,7 @@ export default function StaffManagementPage() {
                     setAttendanceDate(todayDateStr);
                     setIsDateCalendarOpen(false);
                   }}
-                  className="px-3 py-2 sm:py-1.5 rounded-xl bg-gold-50 hover:bg-gold-100 border border-gold-200 text-xs text-gold-800 font-bold transition shrink-0"
+                  className="px-2.5 py-1.5 rounded-xl bg-gold-50 hover:bg-gold-100 border border-gold-200 text-[11px] xl:text-xs text-gold-800 font-bold transition shrink-0 whitespace-nowrap"
                 >
                   Today
                 </button>
@@ -1509,10 +1616,10 @@ export default function StaffManagementPage() {
             </div>
 
             {/* Quick Bulk Actions */}
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full md:w-auto md:min-w-0 md:overflow-x-auto no-scrollbar">
               <Link
                 to="/staff/attendance"
-                className="px-3.5 py-2 sm:py-1.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-charcoal-950 text-xs font-bold uppercase tracking-wider transition flex items-center justify-center space-x-1.5 shadow-sm whitespace-nowrap"
+                className="px-2.5 xl:px-3 py-1.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-charcoal-950 text-[10px] xl:text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center space-x-1 shadow-sm whitespace-nowrap shrink-0"
               >
                 <Camera className="w-3.5 h-3.5 shrink-0" />
                 <span>Open Face Attendance Machine</span>
@@ -1522,7 +1629,7 @@ export default function StaffManagementPage() {
                 onClick={() => {
                   staff.forEach(s => updateAttendance(s.id, 'Absent', '', ''));
                 }}
-                className="px-3.5 py-2 sm:py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold uppercase tracking-wider hover:bg-rose-100 transition flex items-center justify-center space-x-1.5 whitespace-nowrap"
+                className="px-2.5 xl:px-3 py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-[10px] xl:text-[11px] font-bold uppercase tracking-wider hover:bg-rose-100 transition flex items-center justify-center space-x-1 whitespace-nowrap shrink-0"
               >
                 <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                 <span>Reset All to Absent</span>
@@ -1534,7 +1641,7 @@ export default function StaffManagementPage() {
                   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
                   staff.forEach(s => updateAttendance(s.id, 'Present', time, ''));
                 }}
-                className="px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold uppercase tracking-wider hover:bg-emerald-100 transition flex items-center justify-center space-x-1.5 whitespace-nowrap"
+                className="px-2.5 xl:px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] xl:text-[11px] font-bold uppercase tracking-wider hover:bg-emerald-100 transition flex items-center justify-center space-x-1 whitespace-nowrap shrink-0"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>Mark All Present</span>
@@ -1542,236 +1649,319 @@ export default function StaffManagementPage() {
             </div>
           </div>
 
-          {/* Attendance Roster Table */}
-          <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs whitespace-nowrap">
-                <thead>
-                  <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px] whitespace-nowrap">
-                    <th className="py-3.5 px-6 whitespace-nowrap">Staff Stylist</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Phone</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Shift Schedule</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Today Status</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Check-In Time</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Check-Out Time</th>
-                    <th className="py-3.5 px-6 text-right whitespace-nowrap">Mark Status / Check In</th>
-                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Monthly History</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-sand-100">
-                  {staff.map((member) => {
-                    const record = getStaffDayAttendance(member.id);
-                    const timing = getStaffShiftTimingStatus(member);
-                    const isPresent = record.status === 'Present';
-                    const isLate = record.status === 'Late';
-                    const statusColors = {
-                      Present: 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold',
-                      Absent: 'bg-rose-50 text-rose-800 border-rose-200 font-bold',
-                      Late: 'bg-amber-100 text-amber-900 border-amber-300 font-bold',
-                      'Half Day': 'bg-sky-50 text-sky-800 border-sky-200 font-bold',
-                      Leave: 'bg-purple-50 text-purple-800 border-purple-200 font-bold',
-                      'Weekly Off': 'bg-sand-100 text-charcoal-600 border-sand-200 font-bold'
-                    };
+          {/* Attendance Roster (List or Card View) */}
+          {(() => {
+            const statusColors = {
+              Present: 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold',
+              Absent: 'bg-rose-50 text-rose-800 border-rose-200 font-bold',
+              Late: 'bg-amber-100 text-amber-900 border-amber-300 font-bold',
+              'Half Day': 'bg-sky-50 text-sky-800 border-sky-200 font-bold',
+              Leave: 'bg-purple-50 text-purple-800 border-purple-200 font-bold',
+              'Weekly Off': 'bg-sand-100 text-charcoal-600 border-sand-200 font-bold'
+            };
+
+            const attendanceItems = staff.map((member) => ({
+              member,
+              record: getStaffDayAttendance(member.id),
+              timing: getStaffShiftTimingStatus(member)
+            }));
+
+            const renderTimeField = (member, record, field, fullWidth = false) => {
+              if (record.status === 'Absent') {
+                return (
+                  <span className="text-charcoal-400 italic text-[11px]">
+                    {field === 'checkIn' ? '— Not Checked In —' : '—'}
+                  </span>
+                );
+              }
+              return (
+                <input
+                  type="time"
+                  value={(field === 'checkIn' ? record.checkIn : record.checkOut) || ''}
+                  onChange={(e) =>
+                    updateAttendance(
+                      member.id,
+                      record.status,
+                      field === 'checkIn' ? e.target.value : record.checkIn,
+                      field === 'checkOut' ? e.target.value : record.checkOut,
+                      record.notes
+                    )
+                  }
+                  className={`px-2 py-1 text-xs bg-sand-50 border border-sand-200 rounded-lg text-charcoal-900 font-medium ${fullWidth ? 'w-full' : ''}`}
+                />
+              );
+            };
+
+            const renderStatusControls = (member, record, timing) => {
+              const canClickLeave = record.status === 'Present' || record.status === 'Late' || record.status === 'Half Day';
+              return (
+                <>
+                  {record.status === 'Absent' ? (
+                    timing.isTooEarly ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="px-3 py-1 rounded-xl bg-sand-200 text-charcoal-400 text-[10.5px] font-semibold uppercase tracking-wider cursor-not-allowed"
+                        title={`Check-in opens ${timing.earlyMinutes} mins before shift (${timing.shiftStartTime})`}
+                      >
+                        Check-In (Opens -{timing.earlyMinutes}m)
+                      </button>
+                    ) : timing.isPastHalfDayThreshold ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCheckInStaff(member)}
+                        className="px-3.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold uppercase tracking-wider shadow-sm transition inline-flex items-center space-x-1 animate-pulse"
+                        title={`Shift started ${timing.shiftStartTime}. Arrived after ${timing.halfDayThresholdHours} hrs threshold: Check-in records as Half Day.`}
+                      >
+                        <Clock className="w-3.5 h-3.5 text-white" />
+                        <span>Check In (Half Day)</span>
+                      </button>
+                    ) : timing.isLate ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCheckInStaff(member)}
+                        className="px-3.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-charcoal-950 text-[11px] font-bold uppercase tracking-wider shadow-sm transition inline-flex items-center space-x-1 animate-pulse"
+                        title="Shift start time passed: Check in will be recorded as Late"
+                      >
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        <span>Check In (Late)</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleCheckInStaff(member)}
+                        className="px-3.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold uppercase tracking-wider shadow-sm transition inline-flex items-center space-x-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Present</span>
+                      </button>
+                    )
+                  ) : (
+                    <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                      <span>{record.status}</span>
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => updateAttendance(member.id, 'Absent', '', '', record.notes)}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Absent'
+                      ? 'bg-charcoal-900 text-gold-300'
+                      : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
+                      }`}
+                  >
+                    Absent
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const curTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                      updateAttendance(member.id, 'Late', curTime, record.checkOut, record.notes);
+                    }}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Late'
+                      ? 'bg-amber-500 text-charcoal-950 font-bold'
+                      : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
+                      }`}
+                    title="Mark as Late and log current arrival time"
+                  >
+                    Late
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleMarkStatusWithCheckOut(member.id, 'Half Day')}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Half Day'
+                      ? 'bg-charcoal-900 text-gold-300'
+                      : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
+                      }`}
+                    title="Set Half Day and log check-out time"
+                  >
+                    Half Day
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!canClickLeave}
+                    onClick={() => {
+                      if (canClickLeave) {
+                        handleMarkStatusWithCheckOut(member.id, 'Leave');
+                      }
+                    }}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Leave'
+                      ? 'bg-charcoal-900 text-gold-300'
+                      : canClickLeave
+                        ? 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
+                        : 'bg-sand-100 text-charcoal-400 opacity-50 cursor-not-allowed'
+                      }`}
+                    title={canClickLeave ? 'Set Leave and log check-out time' : 'Click Present, Late, or Half Day first'}
+                  >
+                    Leave
+                  </button>
+                </>
+              );
+            };
+
+            const openHistoryModal = (member) => {
+              setAttendanceHistoryStaff(member);
+              setAttendanceHistoryMonth(attendanceDate ? attendanceDate.slice(0, 7) : new Date().toISOString().slice(0, 7));
+            };
+
+            if (directoryViewMode === 'card') {
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                  {attendanceItems.map(({ member, record, timing }) => {
+                    const opensAtStr = timing.shiftStartMins >= 15
+                      ? `${Math.floor((timing.shiftStartMins - 15) / 60)}:${String((timing.shiftStartMins - 15) % 60).padStart(2, '0')}`
+                      : '09:45';
 
                     return (
-                      <tr key={member.id} className="hover:bg-sand-50/80 transition whitespace-nowrap">
-                        <td className="py-4 px-6 whitespace-nowrap">
-                          <div className="flex items-center space-x-3">
+                      <div key={member.id} className="bg-white rounded-3xl border border-sand-200 shadow-sm p-5 flex flex-col justify-between space-y-4 hover:border-gold-300 transition">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center space-x-3 min-w-0">
                             <img
                               src={member.avatar}
                               alt={member.name}
-                              className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
+                              className="w-11 h-11 rounded-2xl object-cover border border-gold-400 shrink-0"
                             />
-                            <div>
-                              <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
-                              <span className="text-[10px] text-gold-600 font-medium">{member.role}</span>
+                            <div className="min-w-0">
+                              <strong className="block text-sm text-charcoal-900 font-serif truncate">{member.name}</strong>
+                              <span className="text-[11px] text-gold-600 font-medium block truncate">{member.role}</span>
+                              <span className="text-[10.5px] text-charcoal-500 flex items-center space-x-1 mt-0.5">
+                                <Phone className="w-3 h-3 text-charcoal-400 shrink-0" />
+                                <span className="truncate">{member.phone}</span>
+                              </span>
                             </div>
                           </div>
-                        </td>
-                        <td className="py-4 px-4 text-charcoal-700 whitespace-nowrap">
-                          <div className="flex items-center space-x-1.5">
-                            <Phone className="w-3.5 h-3.5 text-charcoal-400" />
-                            <span>{member.phone}</span>
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 text-charcoal-600 whitespace-nowrap font-medium">
-                          <div className="flex flex-col">
-                            <span>{member.workingHours?.start} – {member.workingHours?.end}</span>
-                            <span className="text-[10px] text-charcoal-400">
-                              Opens at {timing.shiftStartMins >= 15 ? `${Math.floor((timing.shiftStartMins - 15) / 60)}:${String((timing.shiftStartMins - 15) % 60).padStart(2, '0')}` : '09:45'}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider border ${statusColors[record.status] || 'bg-rose-50 text-rose-800 border-rose-200'}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider border shrink-0 ${statusColors[record.status] || 'bg-rose-50 text-rose-800 border-rose-200'}`}>
                             {record.status}
                           </span>
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          {record.status === 'Absent' ? (
-                            <span className="text-charcoal-400 italic text-[11px]">— Not Checked In —</span>
-                          ) : (
-                            <input
-                              type="time"
-                              value={record.checkIn || ''}
-                              onChange={(e) => updateAttendance(member.id, record.status, e.target.value, record.checkOut, record.notes)}
-                              className="px-2 py-1 text-xs bg-sand-50 border border-sand-200 rounded-lg text-charcoal-900 font-medium"
-                            />
-                          )}
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          {record.status === 'Absent' ? (
-                            <span className="text-charcoal-400 italic text-[11px]">—</span>
-                          ) : (
-                            <input
-                              type="time"
-                              value={record.checkOut || ''}
-                              onChange={(e) => updateAttendance(member.id, record.status, record.checkIn, e.target.value, record.notes)}
-                              className="px-2 py-1 text-xs bg-sand-50 border border-sand-200 rounded-lg text-charcoal-900 font-medium"
-                            />
-                          )}
-                        </td>
-                        <td className="py-4 px-6 text-right whitespace-nowrap space-x-1.5">
-                          {/* Present / Check-In Button: Automatically opens Half Day when past threshold */}
-                          {record.status === 'Absent' ? (
-                            timing.isTooEarly ? (
-                              <button
-                                type="button"
-                                disabled
-                                className="px-3 py-1 rounded-xl bg-sand-200 text-charcoal-400 text-[10.5px] font-semibold uppercase tracking-wider cursor-not-allowed"
-                                title={`Check-in opens ${timing.earlyMinutes} mins before shift (${timing.shiftStartTime})`}
-                              >
-                                Check-In (Opens -{timing.earlyMinutes}m)
-                              </button>
-                            ) : timing.isPastHalfDayThreshold ? (
-                              /* Automatically opens Half Day Check In button when arriving after Half Day threshold hours */
-                              <button
-                                type="button"
-                                onClick={() => handleCheckInStaff(member)}
-                                className="px-3.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold uppercase tracking-wider shadow-sm transition inline-flex items-center space-x-1 animate-pulse"
-                                title={`Shift started ${timing.shiftStartTime}. Arrived after ${timing.halfDayThresholdHours} hrs threshold: Check-in records as Half Day.`}
-                              >
-                                <Clock className="w-3.5 h-3.5 text-white" />
-                                <span>Check In (Half Day)</span>
-                              </button>
-                            ) : timing.isLate ? (
-                              /* If current time is past shift start + grace, show Late Check-In directly */
-                              <button
-                                type="button"
-                                onClick={() => handleCheckInStaff(member)}
-                                className="px-3.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-charcoal-950 text-[11px] font-bold uppercase tracking-wider shadow-sm transition inline-flex items-center space-x-1 animate-pulse"
-                                title="Shift start time passed: Check in will be recorded as Late"
-                              >
-                                <AlertCircle className="w-3.5 h-3.5" />
-                                <span>Check In (Late)</span>
-                              </button>
-                            ) : (
-                              /* Within on-time window (15 mins before to shift start) */
-                              <button
-                                type="button"
-                                onClick={() => handleCheckInStaff(member)}
-                                className="px-3.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold uppercase tracking-wider shadow-sm transition inline-flex items-center space-x-1"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>Present</span>
-                              </button>
-                            )
-                          ) : (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300">
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>{record.status}</span>
+                        </div>
+
+                        <div className="bg-sand-50/90 rounded-2xl p-3 border border-sand-100 space-y-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Shift Schedule</span>
+                            <span className="font-semibold text-charcoal-800 text-right">
+                              {member.workingHours?.start} – {member.workingHours?.end}
+                              <span className="block text-[10px] font-normal text-charcoal-400">Opens at {opensAtStr}</span>
                             </span>
-                          )}
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-sand-200/70">
+                            <div>
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400 mb-1">Check-In</span>
+                              {renderTimeField(member, record, 'checkIn', true)}
+                            </div>
+                            <div>
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400 mb-1">Check-Out</span>
+                              {renderTimeField(member, record, 'checkOut', true)}
+                            </div>
+                          </div>
+                        </div>
 
-                          {/* Absent button */}
-                          <button
-                            type="button"
-                            onClick={() => updateAttendance(member.id, 'Absent', '', '', record.notes)}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Absent'
-                              ? 'bg-charcoal-900 text-gold-300'
-                              : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                              }`}
-                          >
-                            Absent
-                          </button>
-
-                          {/* Late button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const now = new Date();
-                              const curTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-                              updateAttendance(member.id, 'Late', curTime, record.checkOut, record.notes);
-                            }}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Late'
-                              ? 'bg-amber-500 text-charcoal-950 font-bold'
-                              : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                              }`}
-                            title="Mark as Late and log current arrival time"
-                          >
-                            Late
-                          </button>
-
-                          {/* Half Day Button: Automatically logs Check Out Time */}
-                          <button
-                            type="button"
-                            onClick={() => handleMarkStatusWithCheckOut(member.id, 'Half Day')}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Half Day'
-                              ? 'bg-charcoal-900 text-gold-300'
-                              : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                              }`}
-                            title="Set Half Day and log check-out time"
-                          >
-                            Half Day
-                          </button>
-
-                          {/* Leave Button: Enabled only after Present, Late, or Half Day is clicked first */}
-                          {(() => {
-                            const canClickLeave = record.status === 'Present' || record.status === 'Late' || record.status === 'Half Day';
-                            return (
-                              <button
-                                type="button"
-                                disabled={!canClickLeave}
-                                onClick={() => {
-                                  if (canClickLeave) {
-                                    handleMarkStatusWithCheckOut(member.id, 'Leave');
-                                  }
-                                }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition ${record.status === 'Leave'
-                                  ? 'bg-charcoal-900 text-gold-300'
-                                  : canClickLeave
-                                    ? 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                                    : 'bg-sand-100 text-charcoal-400 opacity-50 cursor-not-allowed'
-                                  }`}
-                                title={canClickLeave ? 'Set Leave and log check-out time' : 'Click Present, Late, or Half Day first'}
-                              >
-                                Leave
-                              </button>
-                            );
-                          })()}
-                        </td>
-
-                        <td className="py-4 px-4 text-center whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAttendanceHistoryStaff(member);
-                              setAttendanceHistoryMonth(attendanceDate ? attendanceDate.slice(0, 7) : new Date().toISOString().slice(0, 7));
-                            }}
-                            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-sand-100 hover:bg-charcoal-900 text-charcoal-800 hover:text-gold-300 border border-sand-200 text-[10px] font-bold uppercase tracking-wider transition shadow-xs"
-                            title="View Monthly Attendance Calendar History"
-                          >
-                            <Calendar className="w-3.5 h-3.5 text-gold-600" />
-                            <span>History</span>
-                          </button>
-                        </td>
-                      </tr>
+                        <div className="space-y-2.5 pt-1 border-t border-sand-100">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {renderStatusControls(member, record, timing)}
+                          </div>
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => openHistoryModal(member)}
+                              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-sand-100 hover:bg-charcoal-900 text-charcoal-800 hover:text-gold-300 border border-sand-200 text-[10px] font-bold uppercase tracking-wider transition shadow-xs"
+                              title="View Monthly Attendance Calendar History"
+                            >
+                              <Calendar className="w-3.5 h-3.5 text-gold-600" />
+                              <span>Monthly History</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs whitespace-nowrap">
+                    <thead>
+                      <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px] whitespace-nowrap">
+                        <th className="py-3.5 px-6 whitespace-nowrap">Staff Stylist</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Phone</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Shift Schedule</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Today Status</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Check-In Time</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Check-Out Time</th>
+                        <th className="py-3.5 px-6 text-right whitespace-nowrap">Mark Status / Check In</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Monthly History</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-sand-100">
+                      {attendanceItems.map(({ member, record, timing }) => (
+                        <tr key={member.id} className="hover:bg-sand-50/80 transition whitespace-nowrap">
+                          <td className="py-4 px-6 whitespace-nowrap">
+                            <div className="flex items-center space-x-3">
+                              <img
+                                src={member.avatar}
+                                alt={member.name}
+                                className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
+                              />
+                              <div>
+                                <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
+                                <span className="text-[10px] text-gold-600 font-medium">{member.role}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-4 text-charcoal-700 whitespace-nowrap">
+                            <div className="flex items-center space-x-1.5">
+                              <Phone className="w-3.5 h-3.5 text-charcoal-400" />
+                              <span>{member.phone}</span>
+                            </div>
+                          </td>
+                          <td className="py-4 px-4 text-charcoal-600 whitespace-nowrap font-medium">
+                            <div className="flex flex-col">
+                              <span>{member.workingHours?.start} – {member.workingHours?.end}</span>
+                              <span className="text-[10px] text-charcoal-400">
+                                Opens at {timing.shiftStartMins >= 15 ? `${Math.floor((timing.shiftStartMins - 15) / 60)}:${String((timing.shiftStartMins - 15) % 60).padStart(2, '0')}` : '09:45'}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider border ${statusColors[record.status] || 'bg-rose-50 text-rose-800 border-rose-200'}`}>
+                              {record.status}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            {renderTimeField(member, record, 'checkIn')}
+                          </td>
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            {renderTimeField(member, record, 'checkOut')}
+                          </td>
+                          <td className="py-4 px-6 text-right whitespace-nowrap space-x-1.5">
+                            {renderStatusControls(member, record, timing)}
+                          </td>
+                          <td className="py-4 px-4 text-center whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openHistoryModal(member)}
+                              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-sand-100 hover:bg-charcoal-900 text-charcoal-800 hover:text-gold-300 border border-sand-200 text-[10px] font-bold uppercase tracking-wider transition shadow-xs"
+                              title="View Monthly Attendance Calendar History"
+                            >
+                              <Calendar className="w-3.5 h-3.5 text-gold-600" />
+                              <span>History</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1779,24 +1969,24 @@ export default function StaffManagementPage() {
       {activeSection === 'salary' && (
         <div className="space-y-6">
           {/* Salary Month Filter Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-sand-200 shadow-sm">
-            <div className="flex items-center space-x-2">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-sand-200 shadow-sm">
+            <div className="flex items-center space-x-2 min-w-0">
               <Calendar className="w-4 h-4 text-gold-600 shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider text-charcoal-800">
+              <span className="text-[10.5px] sm:text-xs font-bold uppercase tracking-wider text-charcoal-800 leading-snug">
                 Payroll &amp; Monthly Commission Month:
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0">
               <input
                 type="month"
                 value={salaryMonth === 'all' ? '' : salaryMonth}
                 onChange={(e) => setSalaryMonth(e.target.value || new Date().toISOString().slice(0, 7))}
-                className="px-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl font-bold text-charcoal-900 focus:border-gold-500"
+                className="min-w-0 flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs bg-sand-50 border border-sand-200 rounded-xl font-bold text-charcoal-900 focus:border-gold-500"
               />
               <button
                 type="button"
                 onClick={() => setSalaryMonth(new Date().toISOString().slice(0, 7))}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider transition ${salaryMonth !== 'all'
+                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 transition ${salaryMonth !== 'all'
                   ? 'bg-charcoal-900 text-gold-300'
                   : 'bg-sand-100 text-charcoal-700 hover:bg-sand-200'
                   }`}
@@ -1806,7 +1996,7 @@ export default function StaffManagementPage() {
               <button
                 type="button"
                 onClick={() => setSalaryMonth('all')}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider transition ${salaryMonth === 'all'
+                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 transition ${salaryMonth === 'all'
                   ? 'bg-charcoal-900 text-gold-300'
                   : 'bg-sand-100 text-charcoal-700 hover:bg-sand-200'
                   }`}
@@ -1851,120 +2041,224 @@ export default function StaffManagementPage() {
             </div>
           </div>
 
-          {/* Payroll Table */}
-          <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs whitespace-nowrap">
-                <thead>
-                  <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px] whitespace-nowrap">
-                    <th className="py-3.5 px-6 whitespace-nowrap">Staff Name</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Designation</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Base Salary ({settings.currencySymbol})</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Commission ({settings.currencySymbol})</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Commission History</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Bonus ({settings.currencySymbol})</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Absent Cut ({settings.currencySymbol})</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Net Payable ({settings.currencySymbol})</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
-                    <th className="py-3.5 px-6 text-right whitespace-nowrap">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-sand-100">
-                  {staff.map((member) => {
-                    const sal = getStaffSalaryRecord(member);
-                    const { totalCommission, serviceCount } = getStaffServiceCommission(member);
-                    const { absentDays, perDayCut, absentCut } = getStaffAbsentDeduction(member.id);
-                    const netPayable = Math.max(0, sal.baseSalary + totalCommission + (sal.bonus || 0) - (sal.deductions || 0) - absentCut);
+          {/* Payroll Section (List or Card View) */}
+          {(() => {
+            const payrollItems = staff.map((member) => {
+              const sal = getStaffSalaryRecord(member);
+              const { totalCommission, serviceCount } = getStaffServiceCommission(member);
+              const { absentDays, perDayCut, absentCut } = getStaffAbsentDeduction(member.id);
+              const netPayable = Math.max(0, sal.baseSalary + totalCommission + (sal.bonus || 0) - (sal.deductions || 0) - absentCut);
+              return { member, sal, totalCommission, serviceCount, absentDays, perDayCut, absentCut, netPayable };
+            });
 
-                    return (
-                      <tr key={member.id} className="hover:bg-sand-50/80 transition whitespace-nowrap">
-                        <td className="py-4 px-6 whitespace-nowrap">
-                          <div className="flex items-center space-x-3">
-                            <img
-                              src={member.avatar}
-                              alt={member.name}
-                              className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
-                            />
-                            <div>
-                              <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
-                              <span className="text-[10px] text-charcoal-400">{member.phone}</span>
-                            </div>
+            const openCommissionHistory = (member) => {
+              setCommissionHistoryStaff(member);
+              setCommissionHistoryTab(salaryMonth === 'all' ? 'all' : 'monthly');
+              setCommissionHistoryMonth(salaryMonth === 'all' ? new Date().toISOString().slice(0, 7) : salaryMonth);
+              setCommissionHistoryDate(new Date().toISOString().split('T')[0]);
+            };
+
+            const openConfigureSalary = (member, sal) => {
+              setEditingSalaryStaff(member);
+              setSalaryFormData({ ...sal });
+            };
+
+            const renderPaymentStatusBtn = (member, sal) => (
+              <button
+                type="button"
+                onClick={() => handleToggleSalaryPayment(member.id)}
+                className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border transition ${sal.paymentStatus === 'Paid'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  : 'bg-amber-50 text-amber-800 border-amber-300'
+                  }`}
+              >
+                {sal.paymentStatus === 'Paid' ? '✓ Paid' : '⏳ Pending'}
+              </button>
+            );
+
+            if (directoryViewMode === 'card') {
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                  {payrollItems.map(({ member, sal, totalCommission, serviceCount, absentDays, perDayCut, absentCut, netPayable }) => (
+                    <div key={member.id} className="bg-white rounded-3xl border border-sand-200 shadow-sm p-5 flex flex-col justify-between space-y-4 hover:border-gold-300 transition">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center space-x-3 min-w-0">
+                          <img
+                            src={member.avatar}
+                            alt={member.name}
+                            className="w-11 h-11 rounded-2xl object-cover border border-gold-400 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <strong className="block text-sm text-charcoal-900 font-serif truncate">{member.name}</strong>
+                            <span className="text-[11px] text-gold-600 font-medium block truncate">{member.role}</span>
+                            <span className="text-[10px] text-charcoal-400 block truncate">{member.phone}</span>
                           </div>
-                        </td>
-                        <td className="py-4 px-4 text-charcoal-700 whitespace-nowrap font-medium">
-                          {member.role}
-                        </td>
-                        <td className="py-4 px-4 text-charcoal-900 font-mono font-semibold whitespace-nowrap">
-                          {settings.currencySymbol}{sal.baseSalary?.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 text-emerald-700 font-mono font-bold whitespace-nowrap">
-                          <span>{totalCommission > 0 ? `+${settings.currencySymbol}${totalCommission.toLocaleString('en-IN')}` : `${settings.currencySymbol}0`}</span>
+                        </div>
+                        <div className="shrink-0">
+                          {renderPaymentStatusBtn(member, sal)}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5 bg-sand-50/90 p-3 rounded-2xl border border-sand-100 text-xs">
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Base Salary</span>
+                          <span className="font-mono font-semibold text-charcoal-900">
+                            {settings.currencySymbol}{sal.baseSalary?.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Commission</span>
+                          <span className="font-mono font-bold text-emerald-700">
+                            {totalCommission > 0 ? `+${settings.currencySymbol}${totalCommission.toLocaleString('en-IN')}` : `${settings.currencySymbol}0`}
+                          </span>
                           {serviceCount > 0 && (
-                            <span className="block text-[10px] font-sans font-normal text-charcoal-500">
+                            <span className="block text-[10px] text-charcoal-500">
                               {serviceCount} {serviceCount === 1 ? 'service' : 'services'}{salaryMonth !== 'all' ? ` (${salaryMonth})` : ''}
                             </span>
                           )}
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Bonus</span>
+                          <span className="font-mono font-semibold text-emerald-700">
+                            +{settings.currencySymbol}{(sal.bonus || 0).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Absent Cut</span>
+                          <span className="font-mono font-semibold text-rose-600">
+                            -{settings.currencySymbol}{absentCut.toLocaleString('en-IN')}
+                          </span>
+                          {absentDays > 0 && (
+                            <span className="block text-[10px] text-charcoal-500">
+                              {absentDays} absent × {settings.currencySymbol}{perDayCut}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-sand-100">
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Net Payable</span>
+                          <span className="font-serif font-bold text-lg text-charcoal-900">
+                            {settings.currencySymbol}{netPayable.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
                           <button
                             type="button"
-                            onClick={() => {
-                              setCommissionHistoryStaff(member);
-                              setCommissionHistoryTab(salaryMonth === 'all' ? 'all' : 'monthly');
-                              setCommissionHistoryMonth(salaryMonth === 'all' ? new Date().toISOString().slice(0, 7) : salaryMonth);
-                              setCommissionHistoryDate(new Date().toISOString().split('T')[0]);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-gold-50 hover:bg-gold-100 border border-gold-200 text-gold-800 text-[11px] font-bold uppercase tracking-wider transition inline-flex items-center space-x-1.5"
+                            onClick={() => openCommissionHistory(member)}
+                            className="px-2.5 py-1.5 rounded-xl bg-gold-50 hover:bg-gold-100 border border-gold-200 text-gold-800 text-[10.5px] font-bold uppercase tracking-wider transition inline-flex items-center space-x-1"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>History ({collectStaffCommissionEntries(member).length})</span>
                           </button>
-                        </td>
-                        <td className="py-4 px-4 text-emerald-700 font-mono font-semibold whitespace-nowrap">
-                          +{settings.currencySymbol}{(sal.bonus || 0).toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 text-rose-600 font-mono font-semibold whitespace-nowrap">
-                          <span>-{settings.currencySymbol}{absentCut.toLocaleString('en-IN')}</span>
-                          {absentDays > 0 && (
-                            <span className="block text-[10px] font-sans font-normal text-charcoal-500">
-                              {absentDays} absent × {settings.currencySymbol}{perDayCut}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-4 px-4 font-serif font-bold text-sm text-charcoal-900 whitespace-nowrap">
-                          {settings.currencySymbol}{netPayable.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => handleToggleSalaryPayment(member.id)}
-                            className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border transition ${sal.paymentStatus === 'Paid'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                              : 'bg-amber-50 text-amber-800 border-amber-300'
-                              }`}
-                          >
-                            {sal.paymentStatus === 'Paid' ? '✓ Paid' : '⏳ Pending'}
-                          </button>
-                        </td>
-                        <td className="py-4 px-6 text-right whitespace-nowrap space-x-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingSalaryStaff(member);
-                              setSalaryFormData({ ...sal });
-                            }}
-                            className="px-3 py-1 rounded-lg bg-sand-100 hover:bg-sand-200 text-charcoal-800 text-xs font-semibold uppercase tracking-wider transition"
+                            onClick={() => openConfigureSalary(member, sal)}
+                            className="px-2.5 py-1.5 rounded-xl bg-sand-100 hover:bg-sand-200 text-charcoal-800 text-[10.5px] font-semibold uppercase tracking-wider transition"
                           >
                             Configure Salary
                           </button>
-                        </td>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            }
+
+            return (
+              <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs whitespace-nowrap">
+                    <thead>
+                      <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px] whitespace-nowrap">
+                        <th className="py-3.5 px-6 whitespace-nowrap">Staff Name</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Designation</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Base Salary ({settings.currencySymbol})</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Commission ({settings.currencySymbol})</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Commission History</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Bonus ({settings.currencySymbol})</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Absent Cut ({settings.currencySymbol})</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Net Payable ({settings.currencySymbol})</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                        <th className="py-3.5 px-6 text-right whitespace-nowrap">Actions</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    </thead>
+                    <tbody className="divide-y divide-sand-100">
+                      {payrollItems.map(({ member, sal, totalCommission, serviceCount, absentDays, perDayCut, absentCut, netPayable }) => (
+                        <tr key={member.id} className="hover:bg-sand-50/80 transition whitespace-nowrap">
+                          <td className="py-4 px-6 whitespace-nowrap">
+                            <div className="flex items-center space-x-3">
+                              <img
+                                src={member.avatar}
+                                alt={member.name}
+                                className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
+                              />
+                              <div>
+                                <strong className="block text-sm text-charcoal-900 font-serif">{member.name}</strong>
+                                <span className="text-[10px] text-charcoal-400">{member.phone}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-4 text-charcoal-700 whitespace-nowrap font-medium">
+                            {member.role}
+                          </td>
+                          <td className="py-4 px-4 text-charcoal-900 font-mono font-semibold whitespace-nowrap">
+                            {settings.currencySymbol}{sal.baseSalary?.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-4 px-4 text-emerald-700 font-mono font-bold whitespace-nowrap">
+                            <span>{totalCommission > 0 ? `+${settings.currencySymbol}${totalCommission.toLocaleString('en-IN')}` : `${settings.currencySymbol}0`}</span>
+                            {serviceCount > 0 && (
+                              <span className="block text-[10px] font-sans font-normal text-charcoal-500">
+                                {serviceCount} {serviceCount === 1 ? 'service' : 'services'}{salaryMonth !== 'all' ? ` (${salaryMonth})` : ''}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openCommissionHistory(member)}
+                              className="px-3 py-1.5 rounded-xl bg-gold-50 hover:bg-gold-100 border border-gold-200 text-gold-800 text-[11px] font-bold uppercase tracking-wider transition inline-flex items-center space-x-1.5"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>History ({collectStaffCommissionEntries(member).length})</span>
+                            </button>
+                          </td>
+                          <td className="py-4 px-4 text-emerald-700 font-mono font-semibold whitespace-nowrap">
+                            +{settings.currencySymbol}{(sal.bonus || 0).toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-4 px-4 text-rose-600 font-mono font-semibold whitespace-nowrap">
+                            <span>-{settings.currencySymbol}{absentCut.toLocaleString('en-IN')}</span>
+                            {absentDays > 0 && (
+                              <span className="block text-[10px] font-sans font-normal text-charcoal-500">
+                                {absentDays} absent × {settings.currencySymbol}{perDayCut}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-4 font-serif font-bold text-sm text-charcoal-900 whitespace-nowrap">
+                            {settings.currencySymbol}{netPayable.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            {renderPaymentStatusBtn(member, sal)}
+                          </td>
+                          <td className="py-4 px-6 text-right whitespace-nowrap space-x-2">
+                            <button
+                              type="button"
+                              onClick={() => openConfigureSalary(member, sal)}
+                              className="px-3 py-1 rounded-lg bg-sand-100 hover:bg-sand-200 text-charcoal-800 text-xs font-semibold uppercase tracking-wider transition"
+                            >
+                              Configure Salary
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -2014,16 +2308,16 @@ export default function StaffManagementPage() {
         return (
           <div className="space-y-6">
             {/* Report Filter & Action Bar */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-3xl border border-sand-200 shadow-sm">
-              <div className="flex flex-wrap items-center gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-500 mb-1">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between md:flex-nowrap gap-2.5 bg-white p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm md:overflow-x-auto no-scrollbar">
+              <div className="flex flex-wrap md:flex-nowrap items-end gap-2 sm:gap-2.5">
+                <div className="shrink-0">
+                  <label className="block text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-500 mb-1">
                     Filter by Staff
                   </label>
                   <select
                     value={salaryReportStaffFilter}
                     onChange={(e) => setSalaryReportStaffFilter(e.target.value)}
-                    className="px-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl font-bold text-charcoal-900 focus:border-gold-500"
+                    className="max-w-[160px] xl:max-w-[200px] px-2.5 py-1.5 text-[11px] xl:text-xs bg-sand-50 border border-sand-200 rounded-xl font-bold text-charcoal-900 focus:border-gold-500"
                   >
                     <option value="all">All Staff ({staff.length})</option>
                     {staff.map(m => (
@@ -2032,8 +2326,8 @@ export default function StaffManagementPage() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-500 mb-1">
+                <div className="shrink-0">
+                  <label className="block text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-500 mb-1">
                     Report Month
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -2041,12 +2335,12 @@ export default function StaffManagementPage() {
                       type="month"
                       value={salaryMonth === 'all' ? '' : salaryMonth}
                       onChange={(e) => setSalaryMonth(e.target.value || new Date().toISOString().slice(0, 7))}
-                      className="px-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl font-bold text-charcoal-900 focus:border-gold-500"
+                      className="w-36 xl:w-44 px-2.5 py-1.5 text-[11px] xl:text-xs bg-sand-50 border border-sand-200 rounded-xl font-bold text-charcoal-900 focus:border-gold-500"
                     />
                     <button
                       type="button"
                       onClick={() => setSalaryMonth(new Date().toISOString().slice(0, 7))}
-                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition ${salaryMonth !== 'all'
+                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 transition ${salaryMonth !== 'all'
                         ? 'bg-charcoal-900 text-gold-300'
                         : 'bg-sand-100 text-charcoal-700 hover:bg-sand-200'
                         }`}
@@ -2056,7 +2350,7 @@ export default function StaffManagementPage() {
                     <button
                       type="button"
                       onClick={() => setSalaryMonth('all')}
-                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition ${salaryMonth === 'all'
+                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 transition ${salaryMonth === 'all'
                         ? 'bg-charcoal-900 text-gold-300'
                         : 'bg-sand-100 text-charcoal-700 hover:bg-sand-200'
                         }`}
@@ -2067,13 +2361,13 @@ export default function StaffManagementPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-start lg:self-end">
+              <div className="flex items-center gap-2 shrink-0 self-start md:self-end">
                 <button
                   type="button"
                   onClick={() => handleExportSalaryReportCsv(reportRows)}
-                  className="px-4 py-2 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-xs font-bold uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5"
+                  className="px-3 py-1.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-[10px] xl:text-xs font-bold uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5 whitespace-nowrap shrink-0"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5 shrink-0" />
                   <span>Export CSV Report</span>
                 </button>
               </div>
@@ -2130,156 +2424,289 @@ export default function StaffManagementPage() {
               </div>
             </div>
 
-            {/* Staff-Wise Complete Salary Report Table */}
-            <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-sand-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-serif text-lg font-bold text-charcoal-900">
-                    Staff-Wise Detailed Salary Report
-                  </h3>
-                  <p className="text-xs text-charcoal-500">
-                    ({salaryMonth === 'all' ? 'All Time' : salaryMonth})
-                  </p>
+            {/* Staff-Wise Complete Salary Report (List or Card View) */}
+            {(() => {
+              const renderAttendanceBadges = (row) => (
+                <div className="flex flex-wrap gap-1">
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                    P: {row.attendance.present}
+                  </span>
+                  {row.attendance.late > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                      L: {row.attendance.late}
+                    </span>
+                  )}
+                  {row.attendance.halfDay > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold">
+                      HD: {row.attendance.halfDay}
+                    </span>
+                  )}
+                  {row.attendance.leave > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-bold">
+                      Leave: {row.attendance.leave}
+                    </span>
+                  )}
+                  {row.absentDays > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold">
+                      Absent: {row.absentDays}
+                    </span>
+                  )}
                 </div>
-                <span className="px-3 py-1 rounded-full bg-gold-50 border border-gold-200 text-gold-800 text-xs font-bold self-start sm:self-auto">
-                  {reportRows.length} {reportRows.length === 1 ? 'Staff Member' : 'Staff Members'}
-                </span>
-              </div>
+              );
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead>
-                    <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
-                      <th className="py-3.5 px-6">Staff Details</th>
-                      <th className="py-3.5 px-4">Attendance ({salaryMonth === 'all' ? 'All' : salaryMonth})</th>
-                      <th className="py-3.5 px-4">Basic Salary</th>
-                      <th className="py-3.5 px-4">Service Commission</th>
-                      <th className="py-3.5 px-4">Bonus</th>
-                      <th className="py-3.5 px-4">Deductions</th>
-                      <th className="py-3.5 px-4">Total Net Salary</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-6 text-right">Details</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-sand-100">
-                    {reportRows.map((row) => (
-                      <tr key={row.member.id} className="hover:bg-sand-50/80 transition">
-                        <td className="py-4 px-6">
-                          <div className="flex items-center space-x-3">
-                            <img
-                              src={row.member.avatar}
-                              alt={row.member.name}
-                              className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
-                            />
-                            <div>
-                              <strong className="block text-sm text-charcoal-900 font-serif">{row.member.name}</strong>
-                              <span className="text-[10px] text-charcoal-500 block">{row.member.role} • {row.member.department}</span>
-                              <span className="text-[10px] text-charcoal-400 font-mono">{row.member.phone}</span>
+              const renderStatusPill = (row) => (
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${row.sal.paymentStatus === 'Paid'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  : 'bg-amber-50 text-amber-800 border-amber-300'
+                  }`}>
+                  {row.sal.paymentStatus === 'Paid' ? '✓ Paid' : '⏳ Pending'}
+                </span>
+              );
+
+              const renderServicesBtn = (row) => (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSalaryBillRow(row)}
+                  className="px-2.5 py-1 rounded-lg bg-gold-50 hover:bg-gold-100 border border-gold-200 text-gold-800 text-[10px] font-bold uppercase tracking-wider transition"
+                >
+                  Services ({row.entries.length})
+                </button>
+              );
+
+              return (
+                <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+                  <div className="p-5 border-b border-sand-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-serif text-lg font-bold text-charcoal-900">
+                        Staff-Wise Detailed Salary Report
+                      </h3>
+                      <p className="text-xs text-charcoal-500">
+                        ({salaryMonth === 'all' ? 'All Time' : salaryMonth})
+                      </p>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-gold-50 border border-gold-200 text-gold-800 text-xs font-bold self-start sm:self-auto">
+                      {reportRows.length} {reportRows.length === 1 ? 'Staff Member' : 'Staff Members'}
+                    </span>
+                  </div>
+
+                  {directoryViewMode === 'card' ? (
+                    <div className="p-4 sm:p-5 space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                        {reportRows.map((row) => (
+                          <div key={row.member.id} className="bg-sand-50/40 rounded-3xl border border-sand-200 p-5 flex flex-col justify-between space-y-4 hover:border-gold-300 transition">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center space-x-3 min-w-0">
+                                <img
+                                  src={row.member.avatar}
+                                  alt={row.member.name}
+                                  className="w-11 h-11 rounded-2xl object-cover border border-gold-400 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <strong className="block text-sm text-charcoal-900 font-serif truncate">{row.member.name}</strong>
+                                  <span className="text-[10.5px] text-charcoal-500 block truncate">{row.member.role} • {row.member.department}</span>
+                                  <span className="text-[10px] text-charcoal-400 font-mono block truncate">{row.member.phone}</span>
+                                </div>
+                              </div>
+                              <div className="shrink-0">
+                                {renderStatusPill(row)}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
+                                Attendance ({salaryMonth === 'all' ? 'All' : salaryMonth})
+                              </span>
+                              {renderAttendanceBadges(row)}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5 bg-white p-3 rounded-2xl border border-sand-200/80 text-xs">
+                              <div>
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Basic Salary</span>
+                                <span className="font-mono font-semibold text-charcoal-900">
+                                  {settings.currencySymbol}{Number(row.sal.baseSalary || 0).toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Commission</span>
+                                <span className="font-mono font-bold text-emerald-700">
+                                  +{settings.currencySymbol}{row.totalCommission.toLocaleString('en-IN')}
+                                </span>
+                                {row.serviceCount > 0 && (
+                                  <span className="block text-[10px] text-charcoal-500">
+                                    {row.serviceCount} {row.serviceCount === 1 ? 'service' : 'services'}
+                                  </span>
+                                )}
+                              </div>
+                              <div>
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Bonus</span>
+                                <span className="font-mono font-semibold text-sky-700">
+                                  +{settings.currencySymbol}{row.bonus.toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Deductions</span>
+                                <span className="font-mono font-semibold text-rose-600">
+                                  -{settings.currencySymbol}{row.deductions.toLocaleString('en-IN')}
+                                </span>
+                                {row.absentCut > 0 && (
+                                  <span className="block text-[10px] text-charcoal-500">
+                                    Absent Cut: -{settings.currencySymbol}{row.absentCut.toLocaleString('en-IN')} ({row.absentDays}d × {settings.currencySymbol}{row.perDayCut})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2 border-t border-sand-200">
+                              <div>
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">Total Net Salary</span>
+                                <span className="font-serif font-bold text-lg text-charcoal-900">
+                                  {settings.currencySymbol}{row.netPayable.toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                              {renderServicesBtn(row)}
                             </div>
                           </div>
-                        </td>
-                        <td className="py-4 px-4">
-                          <div className="flex flex-wrap gap-1">
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
-                              P: {row.attendance.present}
-                            </span>
-                            {row.attendance.late > 0 && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
-                                L: {row.attendance.late}
-                              </span>
-                            )}
-                            {row.attendance.halfDay > 0 && (
-                              <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold">
-                                HD: {row.attendance.halfDay}
-                              </span>
-                            )}
-                            {row.attendance.leave > 0 && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-bold">
-                                Leave: {row.attendance.leave}
-                              </span>
-                            )}
-                            {row.absentDays > 0 && (
-                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold">
-                                Absent: {row.absentDays}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 font-mono font-semibold text-charcoal-900">
-                          {settings.currencySymbol}{Number(row.sal.baseSalary || 0).toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 font-mono font-bold text-emerald-700">
-                          +{settings.currencySymbol}{row.totalCommission.toLocaleString('en-IN')}
-                          {row.serviceCount > 0 && (
-                            <span className="block text-[10px] font-sans font-normal text-charcoal-500">
-                              {row.serviceCount} {row.serviceCount === 1 ? 'service' : 'services'}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-4 px-4 font-mono font-semibold text-sky-700">
-                          +{settings.currencySymbol}{row.bonus.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 font-mono font-semibold text-rose-600">
-                          <span>-{settings.currencySymbol}{row.deductions.toLocaleString('en-IN')}</span>
-                          {row.absentCut > 0 && (
-                            <span className="block text-[10px] font-sans font-normal text-charcoal-500">
-                              Absent Cut: -{settings.currencySymbol}{row.absentCut.toLocaleString('en-IN')} ({row.absentDays}d × {settings.currencySymbol}{row.perDayCut})
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-4 px-4 font-serif font-bold text-base text-charcoal-900">
-                          {settings.currencySymbol}{row.netPayable.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${row.sal.paymentStatus === 'Paid'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                            : 'bg-amber-50 text-amber-800 border-amber-300'
-                            }`}>
-                            {row.sal.paymentStatus === 'Paid' ? '✓ Paid' : '⏳ Pending'}
-                          </span>
-                        </td>
-                        <td className="py-4 px-6 text-right space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedSalaryBillRow(row)}
-                            className="px-2.5 py-1 rounded-lg bg-gold-50 hover:bg-gold-100 border border-gold-200 text-gold-800 text-[10px] font-bold uppercase tracking-wider transition"
-                          >
-                            Services ({row.entries.length})
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                        ))}
+                      </div>
 
-                    {/* Total Sum Footer Row */}
-                    {reportRows.length > 0 && (
-                      <tr className="bg-charcoal-900 text-white font-bold">
-                        <td className="py-4 px-6 font-serif text-sm" colSpan={2}>
-                          GRAND TOTAL / SUM ({reportRows.length} Staff)
-                        </td>
-                        <td className="py-4 px-4 font-mono text-sand-200">
-                          {settings.currencySymbol}{totalBaseSum.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 font-mono text-emerald-400">
-                          +{settings.currencySymbol}{totalCommSum.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 font-mono text-sky-300">
-                          +{settings.currencySymbol}{totalBonusSum.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 font-mono text-rose-300">
-                          -{settings.currencySymbol}{totalDeductionsSum.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 font-serif text-base text-gold-400">
-                          {settings.currencySymbol}{grandNetSalarySum.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-4 px-4 text-[10px] text-sand-300" colSpan={2}>
-                          Paid: {settings.currencySymbol}{paidSalarySum.toLocaleString('en-IN')} • Pending: {settings.currencySymbol}{pendingSalarySum.toLocaleString('en-IN')}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      {reportRows.length > 0 && (
+                        <div className="bg-charcoal-900 text-white rounded-2xl p-4 sm:p-5 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-charcoal-700 pb-3">
+                            <span className="font-serif text-sm font-bold">
+                              GRAND TOTAL / SUM ({reportRows.length} Staff)
+                            </span>
+                            <span className="text-[11px] text-sand-300">
+                              Paid: {settings.currencySymbol}{paidSalarySum.toLocaleString('en-IN')} • Pending: {settings.currencySymbol}{pendingSalarySum.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                            <div>
+                              <span className="block text-[10px] uppercase tracking-wider text-sand-400">Base</span>
+                              <span className="font-mono font-bold text-sand-200">{settings.currencySymbol}{totalBaseSum.toLocaleString('en-IN')}</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] uppercase tracking-wider text-sand-400">Commission</span>
+                              <span className="font-mono font-bold text-emerald-400">+{settings.currencySymbol}{totalCommSum.toLocaleString('en-IN')}</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] uppercase tracking-wider text-sand-400">Bonus</span>
+                              <span className="font-mono font-bold text-sky-300">+{settings.currencySymbol}{totalBonusSum.toLocaleString('en-IN')}</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] uppercase tracking-wider text-sand-400">Deductions</span>
+                              <span className="font-mono font-bold text-rose-300">-{settings.currencySymbol}{totalDeductionsSum.toLocaleString('en-IN')}</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] uppercase tracking-wider text-sand-400">Grand Net</span>
+                              <span className="font-serif font-bold text-base text-gold-400">{settings.currencySymbol}{grandNetSalarySum.toLocaleString('en-IN')}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs whitespace-nowrap">
+                        <thead>
+                          <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                            <th className="py-3.5 px-6">Staff Details</th>
+                            <th className="py-3.5 px-4">Attendance ({salaryMonth === 'all' ? 'All' : salaryMonth})</th>
+                            <th className="py-3.5 px-4">Basic Salary</th>
+                            <th className="py-3.5 px-4">Service Commission</th>
+                            <th className="py-3.5 px-4">Bonus</th>
+                            <th className="py-3.5 px-4">Deductions</th>
+                            <th className="py-3.5 px-4">Total Net Salary</th>
+                            <th className="py-3.5 px-4">Status</th>
+                            <th className="py-3.5 px-6 text-right">Details</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-sand-100">
+                          {reportRows.map((row) => (
+                            <tr key={row.member.id} className="hover:bg-sand-50/80 transition">
+                              <td className="py-4 px-6">
+                                <div className="flex items-center space-x-3">
+                                  <img
+                                    src={row.member.avatar}
+                                    alt={row.member.name}
+                                    className="w-10 h-10 rounded-xl object-cover border border-gold-400 shrink-0"
+                                  />
+                                  <div>
+                                    <strong className="block text-sm text-charcoal-900 font-serif">{row.member.name}</strong>
+                                    <span className="text-[10px] text-charcoal-500 block">{row.member.role} • {row.member.department}</span>
+                                    <span className="text-[10px] text-charcoal-400 font-mono">{row.member.phone}</span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-4 px-4">
+                                {renderAttendanceBadges(row)}
+                              </td>
+                              <td className="py-4 px-4 font-mono font-semibold text-charcoal-900">
+                                {settings.currencySymbol}{Number(row.sal.baseSalary || 0).toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 font-mono font-bold text-emerald-700">
+                                +{settings.currencySymbol}{row.totalCommission.toLocaleString('en-IN')}
+                                {row.serviceCount > 0 && (
+                                  <span className="block text-[10px] font-sans font-normal text-charcoal-500">
+                                    {row.serviceCount} {row.serviceCount === 1 ? 'service' : 'services'}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-4 px-4 font-mono font-semibold text-sky-700">
+                                +{settings.currencySymbol}{row.bonus.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 font-mono font-semibold text-rose-600">
+                                <span>-{settings.currencySymbol}{row.deductions.toLocaleString('en-IN')}</span>
+                                {row.absentCut > 0 && (
+                                  <span className="block text-[10px] font-sans font-normal text-charcoal-500">
+                                    Absent Cut: -{settings.currencySymbol}{row.absentCut.toLocaleString('en-IN')} ({row.absentDays}d × {settings.currencySymbol}{row.perDayCut})
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-4 px-4 font-serif font-bold text-base text-charcoal-900">
+                                {settings.currencySymbol}{row.netPayable.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4">
+                                {renderStatusPill(row)}
+                              </td>
+                              <td className="py-4 px-6 text-right space-x-1.5">
+                                {renderServicesBtn(row)}
+                              </td>
+                            </tr>
+                          ))}
+
+                          {/* Total Sum Footer Row */}
+                          {reportRows.length > 0 && (
+                            <tr className="bg-charcoal-900 text-white font-bold">
+                              <td className="py-4 px-6 font-serif text-sm" colSpan={2}>
+                                GRAND TOTAL / SUM ({reportRows.length} Staff)
+                              </td>
+                              <td className="py-4 px-4 font-mono text-sand-200">
+                                {settings.currencySymbol}{totalBaseSum.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 font-mono text-emerald-400">
+                                +{settings.currencySymbol}{totalCommSum.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 font-mono text-sky-300">
+                                +{settings.currencySymbol}{totalBonusSum.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 font-mono text-rose-300">
+                                -{settings.currencySymbol}{totalDeductionsSum.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 font-serif text-base text-gold-400">
+                                {settings.currencySymbol}{grandNetSalarySum.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-4 px-4 text-[10px] text-sand-300" colSpan={2}>
+                                Paid: {settings.currencySymbol}{paidSalarySum.toLocaleString('en-IN')} • Pending: {settings.currencySymbol}{pendingSalarySum.toLocaleString('en-IN')}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         );
       })()}

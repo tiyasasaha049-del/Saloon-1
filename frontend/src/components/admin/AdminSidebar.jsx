@@ -12,7 +12,7 @@ export default function AdminSidebar({ isOpen, setIsOpen }) {
 
   const navItems = [
     { name: 'Dashboard', path: '/admin', icon: LayoutDashboard, exact: true },
-    ...(settings?.publicScheduleBookingEnabled
+    ...(settings?.adminAppointmentsPageEnabled
       ? [{ name: 'Appointments', path: '/admin/appointments', icon: CalendarDays }]
       : []),
     { name: 'Services & Menu', path: '/admin/services', icon: Scissors },

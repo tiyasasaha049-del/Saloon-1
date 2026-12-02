@@ -4,6 +4,7 @@ import {
   Truck, DollarSign, Edit, Trash2, X, Check
 } from 'lucide-react';
 import { useSalon } from '../../context/SalonContext';
+import ViewModeToggle from '../../components/admin/ViewModeToggle';
 
 export default function InventoryManagementPage() {
   const { products, suppliers, settings, addProduct, updateProduct, deleteProduct, recordStockMovement } = useSalon();
@@ -11,6 +12,7 @@ export default function InventoryManagementPage() {
   const [activeTab, setActiveTab] = useState('products'); // 'products', 'suppliers'
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('list');
 
   // Modal State
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -110,7 +112,7 @@ export default function InventoryManagementPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-6 lg:space-y-8">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -141,11 +143,11 @@ export default function InventoryManagementPage() {
 
       {/* Low-stock Warning Alert Banner */}
       {lowStockProducts.length > 0 && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between shadow-sm">
-          <div className="flex items-center space-x-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-            <div>
-              <strong className="text-xs font-bold block uppercase tracking-wider">
+        <div className="px-3 py-2 sm:px-4 sm:py-3 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+            <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[10px] sm:text-xs font-bold block uppercase tracking-wide leading-tight">
                 Low Stock Warning: {lowStockProducts.length} Items Below Safe Threshold
               </strong>
             </div>
@@ -156,60 +158,60 @@ export default function InventoryManagementPage() {
               setMovementType('stock-in');
               setIsMovementModalOpen(true);
             }}
-            className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold uppercase tracking-wider shrink-0"
+            className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-wider shrink-0 whitespace-nowrap"
           >
             Reorder Stock
           </button>
         </div>
       )}
 
-      {/* Metrics Strips (2 per line on phone, 3 per line on tablet/desktop) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
-        <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            Total Stocked Units
-          </span>
-          <div className="font-serif text-xl sm:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-            {products.reduce((sum, p) => sum + p.stock, 0)} Units
+      {/* Metrics Strips (3 in 1 row across mobile & desktop) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-6">
+        {[
+          {
+            label: 'Total Stocked Units',
+            value: `${products.reduce((sum, p) => sum + p.stock, 0)} Units`,
+            valueClass: 'text-charcoal-900',
+            sub: `Across ${products.length} distinct SKUs`,
+            subClass: 'text-charcoal-500'
+          },
+          {
+            label: 'Cost Valuation (Asset Value)',
+            value: `${settings.currencySymbol}${totalValuation.toLocaleString('en-IN')}`,
+            valueClass: 'text-charcoal-900',
+            sub: 'Inventory on hand at wholesale cost',
+            subClass: 'text-charcoal-500'
+          },
+          {
+            label: 'Retail Realization Potential',
+            value: `${settings.currencySymbol}${totalRetailValuation.toLocaleString('en-IN')}`,
+            valueClass: 'text-emerald-700',
+            sub: 'Gross potential sales revenue',
+            subClass: 'text-emerald-600'
+          }
+        ].map(({ label, value, valueClass, sub, subClass }) => (
+          <div key={label} className="bg-white p-2.5 sm:p-5 lg:p-6 rounded-xl sm:rounded-3xl border border-sand-200 shadow-sm min-w-0">
+            <span className="text-[8.5px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block leading-tight truncate">
+              {label}
+            </span>
+            <div className={`font-serif text-sm sm:text-2xl lg:text-3xl font-bold mt-1 sm:mt-2 truncate ${valueClass}`}>
+              {value}
+            </div>
+            <span className={`text-[8.5px] sm:text-[11px] block mt-0.5 sm:mt-1 truncate ${subClass}`}>
+              {sub}
+            </span>
           </div>
-          <span className="text-[10px] sm:text-[11px] text-charcoal-500 block mt-1 truncate">
-            Across {products.length} distinct SKUs
-          </span>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            Cost Valuation (Asset Value)
-          </span>
-          <div className="font-serif text-xl sm:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-            {settings.currencySymbol}{totalValuation.toLocaleString('en-IN')}
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-charcoal-500 block mt-1 truncate">
-            Inventory on hand at wholesale cost
-          </span>
-        </div>
-
-        <div className="col-span-2 md:col-span-1 bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            Retail Realization Potential
-          </span>
-          <div className="font-serif text-xl sm:text-3xl font-bold text-emerald-700 mt-1 sm:mt-2 truncate">
-            {settings.currencySymbol}{totalRetailValuation.toLocaleString('en-IN')}
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-emerald-600 block mt-1 truncate">
-            Gross potential sales revenue
-          </span>
-        </div>
+        ))}
       </div>
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-sand-200">
-        <div className="flex items-center space-x-2">
+        <div className="flex items-stretch gap-1.5 sm:gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar">
           {['all', 'Retail', 'In-Salon Consumable'].map((t) => (
             <button
               key={t}
               onClick={() => setTypeFilter(t)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition ${typeFilter === t ? 'bg-charcoal-900 text-gold-300' : 'bg-sand-100 text-charcoal-700'
+              className={`flex-1 sm:flex-none flex items-center justify-center whitespace-nowrap px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition ${typeFilter === t ? 'bg-charcoal-900 text-gold-300' : 'bg-sand-100 text-charcoal-700'
                 }`}
             >
               {t === 'all' ? 'All Inventory' : t}
@@ -217,95 +219,165 @@ export default function InventoryManagementPage() {
           ))}
         </div>
 
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search SKU, product, category..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl focus:border-gold-500 text-charcoal-800"
-          />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-72">
+            <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search SKU, product, category..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-sand-50 border border-sand-200 rounded-xl focus:border-gold-500 text-charcoal-800"
+            />
+          </div>
+          <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
         </div>
       </div>
 
-      {/* Products Table */}
-      <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-6">Product / SKU</th>
-                <th className="py-3 px-4">Category & Type</th>
-                <th className="py-3 px-4">Cost Price</th>
-                <th className="py-3 px-4">Selling Price</th>
-                <th className="py-3 px-4">Current Stock</th>
-                <th className="py-3 px-4">Supplier</th>
-                <th className="py-3 px-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand-100">
-              {filteredProducts.map((p) => {
-                const isLow = p.stock <= p.minThreshold;
-                return (
-                  <tr key={p.id} className="hover:bg-sand-50/80 transition">
-                    <td className="py-4 px-6">
-                      <strong className="block text-sm text-charcoal-900 font-serif">{p.name}</strong>
+      {/* Products List or Card View */}
+      {viewMode === 'card' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredProducts.map((p) => {
+            const isLow = p.stock <= p.minThreshold;
+            return (
+              <div key={p.id} className="bg-white rounded-3xl border border-sand-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gold-700 block">{p.category} • {p.type}</span>
+                      <h3 className="font-serif text-base font-bold text-charcoal-900 truncate">{p.name}</h3>
                       <span className="font-mono text-[10px] text-charcoal-400">{p.sku}</span>
-                    </td>
-                    <td className="py-4 px-4">
-                      <span className="text-charcoal-800 font-medium block">{p.category}</span>
-                      <span className="text-[10px] text-charcoal-500 uppercase">{p.type}</span>
-                    </td>
-                    <td className="py-4 px-4 text-charcoal-600 whitespace-nowrap">
-                      {settings.currencySymbol}{p.costPrice.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-4 px-4 font-serif font-bold text-charcoal-900 text-sm whitespace-nowrap">
-                      {settings.currencySymbol}{p.sellingPrice.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <div className="flex items-center space-x-2">
-                        <span className={`font-bold ${isLow ? 'text-red-600' : 'text-charcoal-900'}`}>
-                          {p.stock} {p.unit}s
-                        </span>
-                        {isLow && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase">
-                            Low Stock
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-charcoal-400 block">Min Threshold: {p.minThreshold}</span>
-                    </td>
-                    <td className="py-4 px-4 text-charcoal-700 whitespace-nowrap">
-                      {p.supplierName}
-                    </td>
-                    <td className="py-4 px-6 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        onClick={() => handleOpenEdit(p)}
-                        className="p-1.5 text-charcoal-600 hover:text-gold-600 rounded-lg hover:bg-sand-100"
-                        title="Edit Product"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (confirm(`Remove product ${p.name}?`)) {
-                            deleteProduct(p.id);
-                          }
-                        }}
-                        className="p-1.5 text-charcoal-400 hover:text-red-600 rounded-lg hover:bg-red-50"
-                        title="Delete Product"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </div>
+                    {isLow ? (
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase shrink-0">Low Stock</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold uppercase shrink-0">In Stock</span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-sand-50 border border-sand-200 text-center">
+                    <div>
+                      <span className="text-[9px] font-bold uppercase text-charcoal-400 block">Cost</span>
+                      <strong className="text-xs text-charcoal-700">{settings.currencySymbol}{p.costPrice.toLocaleString('en-IN')}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[9px] font-bold uppercase text-charcoal-400 block">Selling</span>
+                      <strong className="font-serif text-sm text-charcoal-900">{settings.currencySymbol}{p.sellingPrice.toLocaleString('en-IN')}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[9px] font-bold uppercase text-charcoal-400 block">Stock</span>
+                      <strong className={`text-xs ${isLow ? 'text-red-600' : 'text-charcoal-900'}`}>{p.stock} {p.unit}s</strong>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-charcoal-500">
+                    <span>Supplier: <strong className="text-charcoal-700">{p.supplierName || '—'}</strong></span>
+                    <span>Min: {p.minThreshold}</span>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-sand-100 flex items-center justify-end space-x-2">
+                  <button
+                    onClick={() => handleOpenEdit(p)}
+                    className="p-1.5 text-charcoal-600 hover:text-gold-600 rounded-lg hover:bg-sand-100"
+                    title="Edit Product"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (confirm(`Remove product ${p.name}?`)) {
+                        deleteProduct(p.id);
+                      }
+                    }}
+                    className="p-1.5 text-charcoal-400 hover:text-red-600 rounded-lg hover:bg-red-50"
+                    title="Delete Product"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      ) : (
+        <div className="bg-white rounded-3xl border border-sand-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-6">Product / SKU</th>
+                  <th className="py-3 px-4">Category & Type</th>
+                  <th className="py-3 px-4">Cost Price</th>
+                  <th className="py-3 px-4">Selling Price</th>
+                  <th className="py-3 px-4">Current Stock</th>
+                  <th className="py-3 px-4">Supplier</th>
+                  <th className="py-3 px-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-sand-100">
+                {filteredProducts.map((p) => {
+                  const isLow = p.stock <= p.minThreshold;
+                  return (
+                    <tr key={p.id} className="hover:bg-sand-50/80 transition">
+                      <td className="py-4 px-6">
+                        <strong className="block text-sm text-charcoal-900 font-serif">{p.name}</strong>
+                        <span className="font-mono text-[10px] text-charcoal-400">{p.sku}</span>
+                      </td>
+                      <td className="py-4 px-4">
+                        <span className="text-charcoal-800 font-medium block">{p.category}</span>
+                        <span className="text-[10px] text-charcoal-500 uppercase">{p.type}</span>
+                      </td>
+                      <td className="py-4 px-4 text-charcoal-600 whitespace-nowrap">
+                        {settings.currencySymbol}{p.costPrice.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-4 px-4 font-serif font-bold text-charcoal-900 text-sm whitespace-nowrap">
+                        {settings.currencySymbol}{p.sellingPrice.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <div className="flex items-center space-x-2">
+                          <span className={`font-bold ${isLow ? 'text-red-600' : 'text-charcoal-900'}`}>
+                            {p.stock} {p.unit}s
+                          </span>
+                          {isLow && (
+                            <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase">
+                              Low Stock
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-charcoal-400 block">Min Threshold: {p.minThreshold}</span>
+                      </td>
+                      <td className="py-4 px-4 text-charcoal-700 whitespace-nowrap">
+                        {p.supplierName}
+                      </td>
+                      <td className="py-4 px-6 text-right space-x-2 whitespace-nowrap">
+                        <button
+                          onClick={() => handleOpenEdit(p)}
+                          className="p-1.5 text-charcoal-600 hover:text-gold-600 rounded-lg hover:bg-sand-100"
+                          title="Edit Product"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm(`Remove product ${p.name}?`)) {
+                              deleteProduct(p.id);
+                            }
+                          }}
+                          className="p-1.5 text-charcoal-400 hover:text-red-600 rounded-lg hover:bg-red-50"
+                          title="Delete Product"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Product Modal */}
       {isProductModalOpen && (

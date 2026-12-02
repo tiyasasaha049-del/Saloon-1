@@ -8,6 +8,7 @@ import {
     Lock, ArrowRightLeft, KeyRound, Radio, Upload
 } from 'lucide-react';
 import { useSalon } from '../../context/SalonContext';
+import { getBackendOrigin } from '../../services/api';
 import {
     assessFaceFrameQuality,
     verifyFaceLiveness,
@@ -247,10 +248,8 @@ export default function StaffAttendancePortalPage() {
         refreshGpsLocation();
     }, []);
 
-    // Sync with Local Backend Server
-    const syncServerEndpoint = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-        ? `${window.location.protocol}//${window.location.hostname}:5000/api/attendance`
-        : 'http://localhost:5000/api/attendance';
+    // Sync with Backend Server (supports Render, localhost, and LAN IP)
+    const syncServerEndpoint = `${getBackendOrigin()}/api/attendance`;
 
     useEffect(() => {
         const fetchRemoteAttendanceState = async () => {

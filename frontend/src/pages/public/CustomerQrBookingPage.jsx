@@ -7,7 +7,7 @@ import {
   UserCheck, Search, X, Image as ImageIcon
 } from 'lucide-react';
 import { useSalon } from '../../context/SalonContext';
-import { formatTime12Hour, generateAvailableSlots } from '../../services/schedulingEngine';
+import { formatTime12Hour, generateCustomerTimeSlots } from '../../services/schedulingEngine';
 
 export default function CustomerQrBookingPage() {
   const { salonToken } = useParams();
@@ -19,12 +19,15 @@ export default function CustomerQrBookingPage() {
 
   // Live synced color theme (updated automatically from Admin Topbar Theme Switcher)
   const portalTheme = useMemo(() => {
-    if (settings?.portalTheme) return settings.portalTheme;
-    try {
-      return localStorage.getItem('aura_admin_theme') || 'gold';
-    } catch {
-      return 'gold';
+    let theme = settings?.portalTheme;
+    if (!theme) {
+      try {
+        theme = localStorage.getItem('aura_admin_theme') || 'gold';
+      } catch {
+        theme = 'gold';
+      }
     }
+    return theme === 'rose' ? 'gold' : theme;
   }, [settings?.portalTheme]);
 
   // Booking Form State
@@ -123,7 +126,7 @@ export default function CustomerQrBookingPage() {
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      result = result.filter(s => 
+      result = result.filter(s =>
         s.name.toLowerCase().includes(q) ||
         (s.description && s.description.toLowerCase().includes(q))
       );
@@ -167,20 +170,14 @@ export default function CustomerQrBookingPage() {
   const isScheduleBookingEnabled = settings.publicScheduleBookingEnabled === true;
 
   const scheduleAvailableSlots = useMemo(() => {
-    if (!isScheduleBookingEnabled || selectedServices.length === 0) return [];
-    const primaryService = {
-      ...selectedServices[0],
-      duration: totalDurationMinutes || selectedServices[0].duration || 60
-    };
-    return generateAvailableSlots({
-      service: primaryService,
-      staffId: selectedStaffId,
+    if (!isScheduleBookingEnabled) return [];
+    return generateCustomerTimeSlots({
       dateStr: selectedDate,
-      allStaff: staff,
+      staffId: selectedStaffId,
       existingAppointments: appointments || [],
       settings
     });
-  }, [isScheduleBookingEnabled, selectedServices, totalDurationMinutes, selectedStaffId, selectedDate, staff, appointments, settings]);
+  }, [isScheduleBookingEnabled, selectedStaffId, selectedDate, appointments, settings]);
 
   // Handle Form Submission (Instant Self-Check-in Booking)
   const handleConfirmBooking = (e) => {
@@ -258,11 +255,11 @@ export default function CustomerQrBookingPage() {
         portalTheme === 'rose'
           ? '#be5a79'
           : portalTheme === 'emerald'
-          ? '#059669'
-          : portalTheme === 'sapphire'
-          ? '#2563eb'
-          : '#B4833E';
-      
+            ? '#059669'
+            : portalTheme === 'sapphire'
+              ? '#2563eb'
+              : '#B4833E';
+
       const servicesList = confirmedBooking.services && confirmedBooking.services.length > 0
         ? confirmedBooking.services
         : [{ name: confirmedBooking.serviceName, duration: confirmedBooking.serviceDuration, price: confirmedBooking.servicePrice }];
@@ -531,7 +528,7 @@ export default function CustomerQrBookingPage() {
       data-portal-theme={portalTheme}
       className="public-portal-root min-h-screen bg-[#FAF8F5] text-charcoal-900 flex flex-col justify-between selection:bg-gold-500 selection:text-white transition-colors duration-300"
     >
-      
+
       {/* 1. Customer Clean Micro Header (NO Marketing Links or Admin Routes) */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E8DED2] px-4 py-3 sm:px-6 shadow-sm">
         <div className="max-w-xl mx-auto flex items-center justify-between">
@@ -632,65 +629,63 @@ export default function CustomerQrBookingPage() {
 
             {/* Stylist Selection (Shown on Universal QR or when user clicks Change Stylist) */}
             {!assignedStaffObj && (
-            <div className="bg-white p-4 rounded-2xl border border-sand-200 shadow-sm space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold uppercase tracking-wider text-charcoal-700">
-                  Select Stylist:
-                </label>
-                {selectedStaffId !== 'any' && (
+              <div className="bg-white p-4 rounded-2xl border border-sand-200 shadow-sm space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-charcoal-700">
+                    Select Stylist:
+                  </label>
+                  {selectedStaffId !== 'any' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStaffId('any')}
+                      className="text-[11px] font-semibold text-gold-700 hover:text-gold-800"
+                    >
+                      Reset to Any
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setSelectedStaffId('any')}
-                    className="text-[11px] font-semibold text-gold-700 hover:text-gold-800"
-                  >
-                    Reset to Any
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedStaffId('any')}
-                  className={`p-2.5 rounded-xl border text-left transition flex items-center space-x-2 ${
-                    selectedStaffId === 'any'
+                    className={`p-2.5 rounded-xl border text-left transition flex items-center space-x-2 ${selectedStaffId === 'any'
                       ? 'bg-charcoal-900 text-white border-gold-400 shadow-sm'
                       : 'bg-sand-50 text-charcoal-800 border-sand-200 hover:bg-sand-100'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4 text-gold-400 shrink-0" />
-                  <span className="text-xs font-bold truncate">Any Available</span>
-                </button>
+                      }`}
+                  >
+                    <Sparkles className="w-4 h-4 text-gold-400 shrink-0" />
+                    <span className="text-xs font-bold truncate">Any Available</span>
+                  </button>
 
-                {eligibleStaff.map((st, idx) => {
-                  const seatLabel = st.stationNumber || String(idx + 1);
-                  const isSelected = selectedStaffId === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setSelectedStaffId(st.id)}
-                      className={`p-2.5 rounded-xl border text-left transition flex items-center space-x-2.5 ${
-                        isSelected
+                  {eligibleStaff.map((st, idx) => {
+                    const seatLabel = st.stationNumber || String(idx + 1);
+                    const isSelected = selectedStaffId === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSelectedStaffId(st.id)}
+                        className={`p-2.5 rounded-xl border text-left transition flex items-center space-x-2.5 ${isSelected
                           ? 'bg-charcoal-900 text-white border-gold-400 shadow-sm'
                           : 'bg-sand-50 text-charcoal-800 border-sand-200 hover:bg-sand-100'
-                      }`}
-                    >
-                      <img
-                        src={st.avatar || st.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
-                        alt={st.name}
-                        className="w-9 h-9 rounded-xl object-cover shrink-0 border border-gold-400"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <span className="text-xs font-bold truncate block">{st.name}</span>
-                        <span className={`text-[10px] font-semibold block truncate ${isSelected ? 'text-gold-300' : 'text-gold-700'}`}>
-                          Seat #{seatLabel}{st.role ? ` • ${st.role}` : ''}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+                          }`}
+                      >
+                        <img
+                          src={st.avatar || st.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
+                          alt={st.name}
+                          className="w-9 h-9 rounded-xl object-cover shrink-0 border border-gold-400"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="text-xs font-bold truncate block">{st.name}</span>
+                          <span className={`text-[10px] font-semibold block truncate ${isSelected ? 'text-gold-300' : 'text-gold-700'}`}>
+                            Seat #{seatLabel}{st.role ? ` • ${st.role}` : ''}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
             )}
 
             {/* Category Filter Pills */}
@@ -701,11 +696,10 @@ export default function CustomerQrBookingPage() {
                     setShowAllServicesForStaff(false);
                     setSelectedCategoryFilter('all');
                   }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                    !showAllServicesForStaff && selectedCategoryFilter === 'all'
-                      ? 'bg-charcoal-900 text-gold-300 shadow'
-                      : 'bg-white text-charcoal-700 border border-sand-200 hover:bg-sand-50'
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${!showAllServicesForStaff && selectedCategoryFilter === 'all'
+                    ? 'bg-charcoal-900 text-gold-300 shadow'
+                    : 'bg-white text-charcoal-700 border border-sand-200 hover:bg-sand-50'
+                    }`}
                 >
                   Stylist Services ({allActiveServices.filter(s => assignedStaffObj.assignedServiceIds.includes(s.id)).length})
                 </button>
@@ -715,11 +709,10 @@ export default function CustomerQrBookingPage() {
                   setShowAllServicesForStaff(true);
                   setSelectedCategoryFilter('all');
                 }}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                  (!assignedStaffObj || showAllServicesForStaff) && selectedCategoryFilter === 'all'
-                    ? 'bg-charcoal-900 text-gold-300 shadow'
-                    : 'bg-white text-charcoal-700 border border-sand-200 hover:bg-sand-50'
-                }`}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${(!assignedStaffObj || showAllServicesForStaff) && selectedCategoryFilter === 'all'
+                  ? 'bg-charcoal-900 text-gold-300 shadow'
+                  : 'bg-white text-charcoal-700 border border-sand-200 hover:bg-sand-50'
+                  }`}
               >
                 All Services ({allActiveServices.length})
               </button>
@@ -730,11 +723,10 @@ export default function CustomerQrBookingPage() {
                     setShowAllServicesForStaff(true);
                     setSelectedCategoryFilter(cat.id);
                   }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                    selectedCategoryFilter === cat.id
-                      ? 'bg-charcoal-900 text-gold-300 shadow'
-                      : 'bg-white text-charcoal-700 border border-sand-200 hover:bg-sand-50'
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${selectedCategoryFilter === cat.id
+                    ? 'bg-charcoal-900 text-gold-300 shadow'
+                    : 'bg-white text-charcoal-700 border border-sand-200 hover:bg-sand-50'
+                    }`}
                 >
                   {cat.name}
                 </button>
@@ -766,7 +758,7 @@ export default function CustomerQrBookingPage() {
 
                 <button
                   type="button"
-                  onClick={() => {}}
+                  onClick={() => { }}
                   className="px-4 py-2 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 font-semibold text-xs uppercase tracking-wider transition flex items-center space-x-1.5 shrink-0 shadow-sm"
                 >
                   <Search className="w-3.5 h-3.5 text-gold-400" />
@@ -821,19 +813,17 @@ export default function CustomerQrBookingPage() {
                     <div
                       key={service.id}
                       onClick={() => handleToggleService(service.id)}
-                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex gap-3 items-center ${
-                        isSelected
-                          ? 'bg-gold-50/80 border-gold-400 shadow-md ring-2 ring-gold-400/40'
-                          : 'bg-white border-sand-200 hover:border-gold-300 shadow-sm'
-                      }`}
+                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex gap-3 items-center ${isSelected
+                        ? 'bg-gold-50/80 border-gold-400 shadow-md ring-2 ring-gold-400/40'
+                        : 'bg-white border-sand-200 hover:border-gold-300 shadow-sm'
+                        }`}
                     >
                       {/* Checkbox indicator */}
                       <div
-                        className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition-all ${
-                          isSelected
-                            ? 'bg-charcoal-900 border-charcoal-900 text-gold-400 shadow-sm'
-                            : 'border-sand-300 bg-sand-50'
-                        }`}
+                        className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition-all ${isSelected
+                          ? 'bg-charcoal-900 border-charcoal-900 text-gold-400 shadow-sm'
+                          : 'border-sand-300 bg-sand-50'
+                          }`}
                       >
                         {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
                       </div>
@@ -956,11 +946,10 @@ export default function CustomerQrBookingPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedStaffId('any')}
-                    className={`px-2.5 py-1.5 rounded-xl border text-left transition flex items-center space-x-1.5 text-xs ${
-                      selectedStaffId === 'any'
-                        ? 'bg-charcoal-900 text-white border-gold-400 shadow-sm font-bold'
-                        : 'bg-sand-50 text-charcoal-700 border-sand-200 hover:bg-sand-100'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-xl border text-left transition flex items-center space-x-1.5 text-xs ${selectedStaffId === 'any'
+                      ? 'bg-charcoal-900 text-white border-gold-400 shadow-sm font-bold'
+                      : 'bg-sand-50 text-charcoal-700 border-sand-200 hover:bg-sand-100'
+                      }`}
                   >
                     <Sparkles className="w-3.5 h-3.5 text-gold-400 shrink-0" />
                     <span className="truncate">Any Available</span>
@@ -970,11 +959,10 @@ export default function CustomerQrBookingPage() {
                       key={st.id}
                       type="button"
                       onClick={() => setSelectedStaffId(st.id)}
-                      className={`px-2.5 py-1.5 rounded-xl border text-left transition flex items-center space-x-1.5 text-xs ${
-                        selectedStaffId === st.id
-                          ? 'bg-charcoal-900 text-white border-gold-400 shadow-sm font-bold'
-                          : 'bg-sand-50 text-charcoal-700 border-sand-200 hover:bg-sand-100'
-                      }`}
+                      className={`px-2.5 py-1.5 rounded-xl border text-left transition flex items-center space-x-1.5 text-xs ${selectedStaffId === st.id
+                        ? 'bg-charcoal-900 text-white border-gold-400 shadow-sm font-bold'
+                        : 'bg-sand-50 text-charcoal-700 border-sand-200 hover:bg-sand-100'
+                        }`}
                     >
                       <img
                         src={st.avatar || st.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
@@ -1103,15 +1091,14 @@ export default function CustomerQrBookingPage() {
                               setSelectedDate(cell.dateStr);
                               setSelectedTime('');
                             }}
-                            className={`h-9 rounded-xl text-xs font-bold transition border ${
-                              cell.isSelected
-                                ? 'bg-charcoal-900 text-gold-300 border-gold-400 shadow-sm'
-                                : cell.isPast
+                            className={`h-9 rounded-xl text-xs font-bold transition border ${cell.isSelected
+                              ? 'bg-charcoal-900 text-gold-300 border-gold-400 shadow-sm'
+                              : cell.isPast
                                 ? 'bg-sand-50/40 text-charcoal-300 border-transparent cursor-not-allowed'
                                 : cell.isToday
-                                ? 'bg-gold-50 text-gold-700 border-gold-300 hover:border-gold-400'
-                                : 'bg-sand-50 text-charcoal-800 border-sand-200 hover:border-gold-400'
-                            }`}
+                                  ? 'bg-gold-50 text-gold-700 border-gold-300 hover:border-gold-400'
+                                  : 'bg-sand-50 text-charcoal-800 border-sand-200 hover:border-gold-400'
+                              }`}
                           >
                             {cell.day}
                           </button>
@@ -1130,7 +1117,7 @@ export default function CustomerQrBookingPage() {
                         No time slots available on this date. Please try another date or stylist.
                       </p>
                     ) : (
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto p-1">
                         {scheduleAvailableSlots.map((slot) => {
                           const isChosen = selectedTime === slot.time;
                           const isDisabled = !slot.isAvailable;
@@ -1140,15 +1127,14 @@ export default function CustomerQrBookingPage() {
                               type="button"
                               disabled={isDisabled}
                               onClick={() => { if (!isDisabled) setSelectedTime(slot.time); }}
-                              className={`py-2 px-2 rounded-xl border text-[11px] font-bold transition text-center ${
-                                isChosen
-                                  ? 'bg-charcoal-900 text-gold-300 border-gold-400 shadow-sm'
-                                  : isDisabled
+                              className={`py-2 px-2 rounded-xl border text-[10px] sm:text-[11px] font-bold transition text-center whitespace-nowrap ${isChosen
+                                ? 'bg-charcoal-900 text-gold-300 border-gold-400 shadow-sm'
+                                : isDisabled
                                   ? 'bg-sand-100 text-charcoal-400 border-sand-200 opacity-50 line-through cursor-not-allowed'
                                   : 'bg-sand-50 text-charcoal-800 border-sand-200 hover:border-gold-400'
-                              }`}
+                                }`}
                             >
-                              {slot.formattedTime}
+                              {slot.formattedRange}
                             </button>
                           );
                         })}
@@ -1257,7 +1243,7 @@ export default function CustomerQrBookingPage() {
 
             {/* Luxury Receipt Card */}
             <div className="bg-white p-6 sm:p-8 rounded-3xl border-2 border-dashed border-sand-300 shadow-sm space-y-4 print:border-none print:shadow-none">
-              
+
               {/* Receipt Header */}
               <div className="border-b border-sand-200 pb-4 flex items-center justify-between">
                 <div>

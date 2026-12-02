@@ -286,56 +286,56 @@ export default function QrBookingSettingsPage() {
       </h1>
 
       {/* Overview Statistics (2 per line on mobile, 4 per line on tablet/desktop) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gold-50 border border-gold-200 flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5 sm:w-6 sm:h-6 text-gold-600" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border border-sand-200 shadow-sm flex flex-row items-center space-x-2.5 sm:space-x-4 min-w-0">
+          <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl bg-gold-50 border border-gold-200 flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4 sm:w-6 sm:h-6 text-gold-600" />
           </div>
-          <div className="min-w-0">
-            <p className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-400 truncate">Total Stylists</p>
-            <p className="font-serif text-lg sm:text-2xl font-bold text-charcoal-900 truncate">{staff.length} Active Staff</p>
-            <p className="text-[9.5px] sm:text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">QRs Ready</p>
-          </div>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-            <Calendar className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-400 truncate">QR Bookings</p>
-            <p className="font-serif text-lg sm:text-2xl font-bold text-charcoal-900 truncate">{settings.qrBookingStats?.bookingsCount || 28}</p>
-            <p className="text-[9.5px] sm:text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">Synced</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-400 truncate">Total Stylists</p>
+            <p className="font-serif text-sm sm:text-2xl font-bold text-charcoal-900 truncate">{staff.length} Active Staff</p>
+            <p className="text-[8.5px] sm:text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">QRs Ready</p>
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-            <Smartphone className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
+        <div className="bg-white p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border border-sand-200 shadow-sm flex flex-row items-center space-x-2.5 sm:space-x-4 min-w-0">
+          <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+            <Calendar className="w-4 h-4 sm:w-6 sm:h-6 text-emerald-600" />
           </div>
-          <div className="min-w-0 w-full">
-            <p className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-400 truncate">Phone Wi-Fi IP</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-400 truncate">QR Bookings</p>
+            <p className="font-serif text-sm sm:text-2xl font-bold text-charcoal-900 truncate">{settings.qrBookingStats?.bookingsCount || 28}</p>
+            <p className="text-[8.5px] sm:text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">Synced</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border border-sand-200 shadow-sm flex flex-row items-center space-x-2.5 sm:space-x-4 min-w-0">
+          <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+            <Smartphone className="w-4 h-4 sm:w-6 sm:h-6 text-blue-600" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-400 truncate">Phone Wi-Fi IP</p>
             <input
               type="text"
               value={networkHost}
               onChange={(e) => setNetworkHost(e.target.value)}
               title="Your PC IP on Wi-Fi router (e.g. 192.168.1.36)"
-              className="font-mono text-[11px] sm:text-xs font-bold text-blue-900 bg-blue-50/50 border border-blue-200 px-1.5 py-0.5 rounded w-full mt-0.5"
+              className="font-mono text-[10px] sm:text-xs font-bold text-blue-900 bg-blue-50/50 border border-blue-200 px-1.5 py-0.5 rounded w-full mt-0.5"
             />
-            <p className="text-[8.5px] sm:text-[9px] text-charcoal-400 mt-0.5 truncate">Wi-Fi Router IP</p>
+            <p className="text-[8px] sm:text-[9px] text-charcoal-400 mt-0.5 truncate">Wi-Fi Router IP</p>
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-sm flex flex-col justify-between sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-charcoal-900 text-white flex items-center justify-center shrink-0">
-            <QrCode className="w-5 h-5 sm:w-6 sm:h-6 text-gold-400" />
+        <div className="bg-white p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border border-sand-200 shadow-sm flex flex-row items-center space-x-2.5 sm:space-x-4 min-w-0">
+          <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl bg-charcoal-900 text-white flex items-center justify-center shrink-0">
+            <QrCode className="w-4 h-4 sm:w-6 sm:h-6 text-gold-400" />
           </div>
-          <div className="min-w-0">
-            <p className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-500 truncate">Main Reception</p>
-            <p className="font-mono text-[11px] sm:text-xs font-bold text-charcoal-900 truncate">{salonToken}</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider text-charcoal-500 truncate">Main Reception</p>
+            <p className="font-mono text-[10px] sm:text-xs font-bold text-charcoal-900 truncate">{salonToken}</p>
             <button
               onClick={() => handleCopyUrl(salonBookingUrl, 'main')}
-              className="text-[9.5px] sm:text-[10px] text-gold-600 font-semibold hover:underline mt-0.5 flex items-center space-x-1"
+              className="text-[8.5px] sm:text-[10px] text-gold-600 font-semibold hover:underline mt-0.5 flex items-center space-x-1"
             >
               <span>{copiedId === 'main' ? 'Copied!' : 'Copy URL'}</span>
             </button>

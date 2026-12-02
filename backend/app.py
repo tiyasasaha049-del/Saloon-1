@@ -3,7 +3,7 @@ import re
 import sys
 import json
 import datetime
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
 # Dynamic optional MySQL connector import (prevents IDE/Pyrefly missing-import errors)
@@ -1200,6 +1200,26 @@ def mark_staff_attendance():
         }
     })
 
+
+FRONTEND_DIST = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist'))
+
+@app.route('/', defaults={'path': ''})
+@app.route('/<path:path>')
+def serve_frontend(path):
+    if path.startswith('api/'):
+        return jsonify({'error': 'API endpoint not found'}), 404
+    if os.path.isdir(FRONTEND_DIST):
+        target = os.path.join(FRONTEND_DIST, path)
+        if path and os.path.isfile(target):
+            return send_from_directory(FRONTEND_DIST, path)
+        index_file = os.path.join(FRONTEND_DIST, 'index.html')
+        if os.path.isfile(index_file):
+            return send_from_directory(FRONTEND_DIST, 'index.html')
+    return jsonify({
+        'status': 'online',
+        'service': 'AURA Salon Backend API',
+        'health': '/api/health'
+    })
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))

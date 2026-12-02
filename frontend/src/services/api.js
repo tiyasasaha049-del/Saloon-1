@@ -1,6 +1,23 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const getBackendOrigin = () => {
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
+    return envUrl.trim().replace(/\/api\/?$/, '').replace(/\/+$/, '');
+  }
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname, port, origin } = window.location;
+    if (protocol === 'http:' || protocol === 'https:') {
+      if (port === '5173' || hostname === 'localhost' || hostname === '127.0.0.1') {
+        return `${protocol}//${hostname}:5000`;
+      }
+      return origin;
+    }
+  }
+  return 'http://localhost:5000';
+};
+
+const API_BASE_URL = `${getBackendOrigin()}/api`;
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

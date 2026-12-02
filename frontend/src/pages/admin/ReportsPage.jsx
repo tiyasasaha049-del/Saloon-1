@@ -4,10 +4,12 @@ import {
   CreditCard, PieChart, CheckCircle2
 } from 'lucide-react';
 import { useSalon } from '../../context/SalonContext';
+import ViewModeToggle from '../../components/admin/ViewModeToggle';
 
 export default function ReportsPage() {
   const { invoices, appointments, services, staff, customers, settings } = useSalon();
   const [timeFilter, setTimeFilter] = useState('month'); // 'today', 'week', 'month', 'all'
+  const [viewMode, setViewMode] = useState('list');
 
   // Metric aggregates
   const totalRevenue = invoices.reduce((sum, inv) => sum + (inv.paidAmount || 0), 0);
@@ -76,71 +78,73 @@ export default function ReportsPage() {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-charcoal-900 truncate sm:whitespace-normal">
-            Financial & Performance Reports
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-charcoal-900 leading-tight">
+            Financial &amp; Performance Reports
           </h1>
         </div>
 
-        <button
-          onClick={handleExportCSV}
-          className="px-5 py-2.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-xs font-semibold uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5 self-start sm:self-auto"
-        >
-          <Download className="w-4 h-4" />
-          <span>Export Financials to CSV</span>
-        </button>
+        <div className="flex flex-nowrap items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
+          <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
+          <button
+            onClick={handleExportCSV}
+            className="px-2.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-charcoal-900 hover:bg-gold-500 text-white hover:text-charcoal-950 text-[9.5px] sm:text-xs font-semibold uppercase tracking-normal sm:tracking-wider transition shadow-sm flex items-center space-x-1 sm:space-x-1.5 shrink-0 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="sm:hidden">Export Financials CSV</span>
+            <span className="hidden sm:inline">Export Financials to CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Financial Health Cards (2 per line on mobile, 4 per line on tablet/desktop) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-        <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            Net Realized Revenue
-          </span>
-          <div className="font-serif text-2xl sm:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-            {settings.currencySymbol}{totalRevenue.toLocaleString('en-IN')}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6">
+        {[
+          {
+            label: 'Net Realized Revenue',
+            value: `${settings.currencySymbol}${totalRevenue.toLocaleString('en-IN')}`,
+            valueClass: 'text-charcoal-900',
+            sub: 'Collected into salon accounts',
+            subClass: 'text-emerald-600 font-medium'
+          },
+          {
+            label: 'GST Liability (18%)',
+            value: `${settings.currencySymbol}${totalTaxCollected.toLocaleString('en-IN')}`,
+            valueClass: 'text-gold-700',
+            sub: 'CGST + SGST audit total',
+            subClass: 'text-charcoal-500'
+          },
+          {
+            label: 'Pending Receivables',
+            value: `${settings.currencySymbol}${totalOutstanding.toLocaleString('en-IN')}`,
+            valueClass: 'text-red-600',
+            sub: 'Unpaid / Partial client invoices',
+            subClass: 'text-red-500 font-medium'
+          },
+          {
+            label: 'Total Billed Value',
+            value: `${settings.currencySymbol}${totalBilled.toLocaleString('en-IN')}`,
+            valueClass: 'text-charcoal-900',
+            sub: `Across ${invoices.length} issued invoices`,
+            subClass: 'text-charcoal-500'
+          }
+        ].map(({ label, value, valueClass, sub, subClass }) => (
+          <div
+            key={label}
+            className="bg-white p-2.5 sm:p-5 lg:p-6 rounded-xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between min-w-0"
+          >
+            <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block leading-tight truncate">
+              {label}
+            </span>
+            <div className={`font-serif text-base sm:text-2xl lg:text-3xl font-bold mt-1 sm:mt-2 truncate ${valueClass}`}>
+              {value}
+            </div>
+            <span className={`text-[9px] sm:text-[11px] block mt-0.5 sm:mt-1 truncate ${subClass}`}>
+              {sub}
+            </span>
           </div>
-          <span className="text-[10px] sm:text-[11px] text-emerald-600 block mt-1 font-medium truncate">
-            Collected into salon accounts
-          </span>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            GST Liability (18%)
-          </span>
-          <div className="font-serif text-2xl sm:text-3xl font-bold text-gold-700 mt-1 sm:mt-2 truncate">
-            {settings.currencySymbol}{totalTaxCollected.toLocaleString('en-IN')}
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-charcoal-500 block mt-1 truncate">
-            CGST + SGST audit total
-          </span>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            Pending Receivables
-          </span>
-          <div className="font-serif text-2xl sm:text-3xl font-bold text-red-600 mt-1 sm:mt-2 truncate">
-            {settings.currencySymbol}{totalOutstanding.toLocaleString('en-IN')}
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-red-500 block mt-1 font-medium truncate">
-            Unpaid / Partial client invoices
-          </span>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-sand-200 shadow-sm flex flex-col justify-between">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-charcoal-400 block truncate">
-            Total Billed Value
-          </span>
-          <div className="font-serif text-2xl sm:text-3xl font-bold text-charcoal-900 mt-1 sm:mt-2 truncate">
-            {settings.currencySymbol}{totalBilled.toLocaleString('en-IN')}
-          </div>
-          <span className="text-[10px] sm:text-[11px] text-charcoal-500 block mt-1 truncate">
-            Across {invoices.length} issued invoices
-          </span>
-        </div>
+        ))}
       </div>
 
       {/* Middle Row: Service Sales & Payment Distribution */}
@@ -158,32 +162,46 @@ export default function ReportsPage() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-sand-200 text-charcoal-400 uppercase tracking-wider text-[10px]">
-                  <th className="py-2.5">Service Name</th>
-                  <th className="py-2.5 text-center">Bookings Count</th>
-                  <th className="py-2.5 text-right">Gross Yield ({settings.currencySymbol})</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sand-100">
-                {serviceStats.map((srv, idx) => (
-                  <tr key={idx} className="hover:bg-sand-50 transition">
-                    <td className="py-3 font-semibold text-charcoal-900">
-                      {srv.name}
-                    </td>
-                    <td className="py-3 text-center text-charcoal-700 font-medium">
-                      {srv.count} sessions
-                    </td>
-                    <td className="py-3 text-right font-serif font-bold text-charcoal-900 text-sm">
-                      {settings.currencySymbol}{srv.revenue.toLocaleString('en-IN')}
-                    </td>
+          {viewMode === 'card' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {serviceStats.map((srv, idx) => (
+                <div key={idx} className="p-3.5 rounded-2xl bg-sand-50/80 border border-sand-200 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <strong className="block text-xs text-charcoal-900 truncate">{srv.name}</strong>
+                    <span className="text-[10px] text-charcoal-500">{srv.count} sessions</span>
+                  </div>
+                  <strong className="font-serif text-sm text-charcoal-900 shrink-0">{settings.currencySymbol}{srv.revenue.toLocaleString('en-IN')}</strong>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-sand-200 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                    <th className="py-2.5">Service Name</th>
+                    <th className="py-2.5 text-center">Bookings Count</th>
+                    <th className="py-2.5 text-right">Gross Yield ({settings.currencySymbol})</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-sand-100">
+                  {serviceStats.map((srv, idx) => (
+                    <tr key={idx} className="hover:bg-sand-50 transition">
+                      <td className="py-3 font-semibold text-charcoal-900">
+                        {srv.name}
+                      </td>
+                      <td className="py-3 text-center text-charcoal-700 font-medium">
+                        {srv.count} sessions
+                      </td>
+                      <td className="py-3 text-right font-serif font-bold text-charcoal-900 text-sm">
+                        {settings.currencySymbol}{srv.revenue.toLocaleString('en-IN')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Payment Methods Distribution */}
@@ -226,40 +244,67 @@ export default function ReportsPage() {
           </h3>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-6">Master Stylist</th>
-                <th className="py-3 px-4">Designation</th>
-                <th className="py-3 px-4 text-center">Completed Sessions</th>
-                <th className="py-3 px-4 text-right">Gross Service Value</th>
-                <th className="py-3 px-6 text-right">Commission Due (10%)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand-100">
-              {staffStats.map((stf, idx) => (
-                <tr key={idx} className="hover:bg-sand-50 transition">
-                  <td className="py-4 px-6 font-semibold text-charcoal-900">
-                    {stf.name}
-                  </td>
-                  <td className="py-4 px-4 text-charcoal-600">
-                    {stf.role}
-                  </td>
-                  <td className="py-4 px-4 text-center font-bold text-charcoal-800">
-                    {stf.completedCount}
-                  </td>
-                  <td className="py-4 px-4 text-right font-serif text-charcoal-900 font-bold">
-                    {settings.currencySymbol}{stf.grossGenerated.toLocaleString('en-IN')}
-                  </td>
-                  <td className="py-4 px-6 text-right font-serif font-bold text-gold-700 text-sm">
-                    {settings.currencySymbol}{stf.commission.toLocaleString('en-IN')}
-                  </td>
+        {viewMode === 'card' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {staffStats.map((stf, idx) => (
+              <div key={idx} className="p-4 rounded-2xl bg-sand-50/80 border border-sand-200 space-y-2.5">
+                <div>
+                  <strong className="block font-serif text-base text-charcoal-900">{stf.name}</strong>
+                  <span className="text-[11px] text-gold-700 font-medium">{stf.role}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-sand-200/70 text-center">
+                  <div>
+                    <span className="text-[9px] text-charcoal-400 uppercase font-bold block">Sessions</span>
+                    <strong className="text-xs text-charcoal-900">{stf.completedCount}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-charcoal-400 uppercase font-bold block">Gross</span>
+                    <strong className="text-xs text-charcoal-900">{settings.currencySymbol}{stf.grossGenerated.toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-gold-700 uppercase font-bold block">10% Comm.</span>
+                    <strong className="font-serif text-xs text-gold-700">{settings.currencySymbol}{stf.commission.toLocaleString('en-IN')}</strong>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-sand-200 bg-sand-50/50 text-charcoal-400 uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-6">Master Stylist</th>
+                  <th className="py-3 px-4">Designation</th>
+                  <th className="py-3 px-4 text-center">Completed Sessions</th>
+                  <th className="py-3 px-4 text-right">Gross Service Value</th>
+                  <th className="py-3 px-6 text-right">Commission Due (10%)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-sand-100">
+                {staffStats.map((stf, idx) => (
+                  <tr key={idx} className="hover:bg-sand-50 transition">
+                    <td className="py-4 px-6 font-semibold text-charcoal-900">
+                      {stf.name}
+                    </td>
+                    <td className="py-4 px-4 text-charcoal-600">
+                      {stf.role}
+                    </td>
+                    <td className="py-4 px-4 text-center font-bold text-charcoal-800">
+                      {stf.completedCount}
+                    </td>
+                    <td className="py-4 px-4 text-right font-serif text-charcoal-900 font-bold">
+                      {settings.currencySymbol}{stf.grossGenerated.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-4 px-6 text-right font-serif font-bold text-gold-700 text-sm">
+                      {settings.currencySymbol}{stf.commission.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
